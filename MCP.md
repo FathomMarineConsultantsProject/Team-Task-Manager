@@ -23,8 +23,8 @@ Then say something like: "On the fuel system chapter, post that the first draft 
 
 ## What it can do
 
-List projects, tasks and members; read a task and its updates; post an update; change a task's status
-(same permission and review rules as the web app); create a task. It cannot delete anything or manage users.
+List projects, tasks and members; read a task and its updates; post an update; create, edit, complete or archive projects; manage members, columns, reviewers, checkpoints, links and schedules; delete tasks; change a task's status
+(same permission and review rules as the web app); create a task. It cannot manage user accounts or passwords, permanently delete a project, or upload files. Deleting and archiving are marked so AI clients ask before doing them.
 
 Note: the sign-in token it receives carries the person's normal database access, so only approve
 assistants you trust.
