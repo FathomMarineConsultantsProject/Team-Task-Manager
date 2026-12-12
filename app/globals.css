@@ -3,10 +3,14 @@
 @tailwind utilities;
 
 :root {
-  --page-bg: #ffffff;
-  --card-bg: #ffffff;
-  --border-subtle: rgba(15, 23, 42, 0.08);
-  --font-inter: "Inter", system-ui, sans-serif;
+  color-scheme: dark; /* native inputs, date pickers and scrollbars */
+  --card-bg: var(--surface);
+  --border-subtle: var(--line);
+  --font-inter: var(--font-app), system-ui, sans-serif;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
 }
 
 @theme inline {
@@ -18,12 +22,11 @@ body {
   margin: 0;
   min-height: 100vh;
   background: var(--page-bg);
-  color: #0f172a;
-  font-family: var(--font-inter), "Inter", system-ui, sans-serif;
+  color: var(--ink);
+  font-family: var(--font-inter);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
 /* Premium typography: tighter heading tracking, improved readability */
@@ -51,4 +54,32 @@ th {
   border-width: 2px;
   border-color: rgba(148, 163, 184, 0.5);
   background: rgba(148, 163, 184, 0.1);
+}
+
+/* Chart library defaults are light. */
+.recharts-default-tooltip {
+  background: var(--tooltip-bg) !important;
+  border-color: var(--tooltip-border) !important;
+  color: var(--ink);
+}
+.recharts-tooltip-label {
+  color: var(--ink);
+}
+.recharts-rectangle.recharts-tooltip-cursor {
+  fill: var(--line);
+}
+
+/* Yellow fills carry black text; white on yellow is unreadable. */
+:root:not([data-theme="light"]) :is(.bg-blue-400, .bg-blue-500, .bg-blue-600, .bg-blue-700, .bg-slate-800, .bg-slate-900, .hover\:bg-slate-900:hover),
+:root:not([data-theme="light"]) :is(.bg-blue-400, .bg-blue-500, .bg-blue-600, .bg-blue-700, .bg-slate-800, .bg-slate-900) * {
+  color: #0a0a0a !important;
+}
+
+/* Fields with no background class of their own. Utilities still override this. */
+@layer base {
+  input,
+  textarea,
+  select {
+    background-color: var(--field);
+  }
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAllRows } from "@/lib/fetchAll";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 
@@ -194,7 +195,7 @@ export default function DashboardBacklogPage() {
           taskQuery = taskQuery.eq("project_id", "00000000-0000-0000-0000-000000000000");
         }
 
-        const { data: tasksData, error: taskError } = await taskQuery;
+        const { data: tasksData, error: taskError } = await fetchAllRows(() => taskQuery.order("id"));
 
         if (taskError) {
           throw taskError;
@@ -297,9 +298,7 @@ export default function DashboardBacklogPage() {
   return (
     <div className="space-y-6">
       <header>
-        <p className="text-xs font-semibold uppercase tracking-[0.4em] text-slate-400">Dashboard</p>
-        <h1 className="text-3xl font-semibold text-slate-900">Backlog</h1>
-        <p className="mt-2 text-sm text-slate-500">Project-based task history grouped by project.</p>
+        <h1 className="text-2xl font-semibold text-slate-900">Backlog</h1>
       </header>
 
       <div className="space-y-8">
@@ -317,7 +316,7 @@ export default function DashboardBacklogPage() {
                     <h2 className="font-semibold text-slate-900">{projectName}</h2>
                   </div>
                   <p className="text-sm text-gray-500">
-                    {formatDate(project.start_date)} - {formatDate(project.end_date)} • {projectTasks.length} tasks
+                    {formatDate(project.start_date)}–{formatDate(project.end_date)}, {projectTasks.length} tasks
                   </p>
                 </div>
                 <button type="button" className="text-sm text-red-500" onClick={(event) => event.stopPropagation()}>

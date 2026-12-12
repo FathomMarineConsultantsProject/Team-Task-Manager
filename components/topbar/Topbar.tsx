@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, MoreHorizontal } from "lucide-react";
+import { LogOut, Menu, MoreHorizontal, UserCog } from "lucide-react";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Button from "@/components/ui/button";
@@ -48,9 +48,11 @@ const emptyNewUser = {
 
 type TopbarProps = {
   leadingContent?: ReactNode;
+  isNavOpen: boolean;
+  onMenuClick: () => void;
 };
 
-export default function Topbar({ leadingContent }: TopbarProps) {
+export default function Topbar({ leadingContent, isNavOpen, onMenuClick }: TopbarProps) {
   const { authUser, profile, logout, supabase } = useAppData();
 
   const displayName = profile?.name ?? authUser?.email ?? "User";
@@ -351,55 +353,60 @@ export default function Topbar({ leadingContent }: TopbarProps) {
 
   return (
     <>
-      <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-white px-8 py-4">
-        <div className="flex min-w-[220px] flex-1 items-center justify-start">
-          {leadingContent}
-        </div>
-        <div className="flex shrink-0 items-center gap-4">
-          <div className="text-right">
-            <p className="text-sm font-semibold text-slate-900">{displayName}</p>
-            <p className="text-xs font-semibold uppercase tracking-[0.3em] text-slate-400">{displayRole}</p>
-          </div>
-
+      <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-slate-200 bg-white px-4 py-3 sm:gap-3 lg:px-8">
+        <button
+          type="button"
+          onClick={onMenuClick}
+          aria-label="Open menu"
+          aria-controls="main-navigation"
+          aria-expanded={isNavOpen}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 lg:hidden"
+        >
+          <Menu size={20} />
+        </button>
+        <div className="flex min-w-0 flex-1 items-center">{leadingContent}</div>
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           {isAdmin && (
             <Button
               type="button"
+              variant="outline"
+              aria-label="Manage users"
               onClick={() => {
                 setManageUsersTab("employees");
                 setIsManageUsersOpen(true);
               }}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold uppercase tracking-[0.3em]"
+              className="h-10 gap-2 px-3"
             >
-              Manage Users
+              <UserCog size={16} />
+              <span className="hidden md:inline">Manage users</span>
             </Button>
           )}
 
           <NotificationPanel />
 
-          <Button
-            type="button"
-            variant="ghost"
-            className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold uppercase tracking-[0.3em]"
-            onClick={logout}
-          >
-            <LogOut size={14} />
-            Logout
+          <Button type="button" variant="ghost" aria-label="Log out" title="Log out" className="!hidden h-10 gap-2 px-3 sm:!inline-flex" onClick={logout}>
+            <LogOut size={16} />
+            <span className="hidden xl:inline">Log out</span>
           </Button>
 
-          <Avatar
-            userId={profile?.id}
-            name={profile?.name}
-            email={profile?.email}
-            avatarUrl={profile?.avatar_url}
-            size="lg"
+          <button
+            type="button"
             onClick={() => setIsProfileOpen(true)}
-          />
+            aria-label="Your profile"
+            className="flex items-center gap-3 rounded-lg p-1 hover:bg-slate-100"
+          >
+            <Avatar userId={profile?.id} name={profile?.name} email={profile?.email} avatarUrl={profile?.avatar_url} size="md" />
+            <span className="hidden text-left xl:block">
+              <span className="block text-sm font-semibold leading-tight text-slate-900">{displayName}</span>
+              <span className="block text-xs text-slate-500">{displayRole}</span>
+            </span>
+          </button>
         </div>
       </header>
 
       <ProfileModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
 
-      <Modal title="Manage Users" isOpen={isManageUsersOpen} onClose={closeManageUsers} maxWidth="max-w-6xl">
+      <Modal title="Manage users" isOpen={isManageUsersOpen} onClose={closeManageUsers} maxWidth="max-w-6xl">
         <div className="space-y-5 pb-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1">
@@ -408,7 +415,7 @@ export default function Topbar({ leadingContent }: TopbarProps) {
                   key={tab}
                   type="button"
                   onClick={() => setManageUsersTab(tab)}
-                  className={`rounded-md px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.18em] transition ${
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
                     manageUsersTab === tab ? "bg-slate-900 text-white" : "text-slate-500 hover:bg-white hover:text-slate-900"
                   }`}
                 >
@@ -446,7 +453,7 @@ export default function Topbar({ leadingContent }: TopbarProps) {
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
                   <div className="grid gap-3 md:grid-cols-2">
                     <div>
-                      <label className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Name</label>
+                      <label className="text-xs font-semibold text-slate-500">Name</label>
                       <input
                         type="text"
                         value={editForm.name}
@@ -455,7 +462,7 @@ export default function Topbar({ leadingContent }: TopbarProps) {
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Email</label>
+                      <label className="text-xs font-semibold text-slate-500">Email</label>
                       <input
                         type="email"
                         value={editForm.email}
@@ -464,7 +471,7 @@ export default function Topbar({ leadingContent }: TopbarProps) {
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Job Role</label>
+                      <label className="text-xs font-semibold text-slate-500">Job role</label>
                       <input
                         type="text"
                         value={editForm.job_role}
@@ -473,7 +480,7 @@ export default function Topbar({ leadingContent }: TopbarProps) {
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">System Role</label>
+                      <label className="text-xs font-semibold text-slate-500">System role</label>
                       <select
                         value={editForm.system_role}
                         onChange={(event) => setEditForm((current) => ({ ...current, system_role: event.target.value as SystemRole }))}
@@ -503,12 +510,12 @@ export default function Topbar({ leadingContent }: TopbarProps) {
               ) : null}
 
               <div className="relative min-h-[280px] overflow-visible rounded-xl border border-slate-200">
-                <div className="grid grid-cols-[1.3fr_1.4fr_1fr_0.8fr_112px] gap-3 bg-slate-50 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
+                <div className="grid grid-cols-[1.3fr_1.4fr_1fr_0.8fr_112px] gap-3 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-500">
                   <span>Name</span>
                   <span>Email</span>
-                  <span>Job Role</span>
-                  <span>System Role</span>
-                  <span className="whitespace-nowrap text-right">ACTIONS</span>
+                  <span>Job role</span>
+                  <span>System role</span>
+                  <span className="whitespace-nowrap text-right">Actions</span>
                 </div>
                 <div className="min-h-[240px] overflow-visible bg-white">
                   {loadingUsers ? (
@@ -571,7 +578,7 @@ export default function Topbar({ leadingContent }: TopbarProps) {
                                     }}
                                     className="block w-full border-t border-slate-100 px-3 py-2 text-left text-xs font-semibold text-red-600 hover:bg-red-50"
                                   >
-                                    Delete Profile
+                                    Delete profile
                                   </button>
                                 ) : null}
                               </div>
@@ -588,7 +595,7 @@ export default function Topbar({ leadingContent }: TopbarProps) {
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
               <div className="space-y-4">
                 <div>
-                  <label htmlFor="create-user-name" className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">
+                  <label htmlFor="create-user-name" className="text-xs font-semibold text-slate-600">
                     Name
                   </label>
                   <input
@@ -603,7 +610,7 @@ export default function Topbar({ leadingContent }: TopbarProps) {
                 </div>
 
                 <div>
-                  <label htmlFor="create-user-email" className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">
+                  <label htmlFor="create-user-email" className="text-xs font-semibold text-slate-600">
                     Email
                   </label>
                   <input
@@ -618,8 +625,8 @@ export default function Topbar({ leadingContent }: TopbarProps) {
                 </div>
 
                 <div>
-                  <label htmlFor="create-user-job-role" className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">
-                    Job Role
+                  <label htmlFor="create-user-job-role" className="text-xs font-semibold text-slate-600">
+                    Job role
                   </label>
                   <input
                     id="create-user-job-role"
@@ -633,8 +640,8 @@ export default function Topbar({ leadingContent }: TopbarProps) {
                 </div>
 
                 <div>
-                  <label htmlFor="create-user-role" className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">
-                    System Role
+                  <label htmlFor="create-user-role" className="text-xs font-semibold text-slate-600">
+                    System role
                   </label>
                   <select
                     id="create-user-role"
@@ -663,7 +670,7 @@ export default function Topbar({ leadingContent }: TopbarProps) {
               </div>
 
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Generated Credentials</p>
+                <p className="text-xs font-semibold text-slate-500">Generated credentials</p>
                 {createdUserCreds ? (
                   <div className="mt-4 space-y-3">
                     <div className="rounded-lg border border-slate-200 bg-white p-3">
@@ -698,7 +705,7 @@ export default function Topbar({ leadingContent }: TopbarProps) {
                       onClick={() => copyToClipboard(`Email: ${createdUserCreds.email}\nPassword: ${createdUserCreds.password}`, "Credentials")}
                       className="w-full"
                     >
-                      Copy All
+                      Copy all
                     </Button>
                   </div>
                 ) : (
@@ -712,7 +719,7 @@ export default function Topbar({ leadingContent }: TopbarProps) {
         </div>
       </Modal>
 
-      <Modal title="Delete User" isOpen={Boolean(deleteUserTarget)} onClose={closeDeleteUserModal} maxWidth="max-w-xl">
+      <Modal title="Delete user" isOpen={Boolean(deleteUserTarget)} onClose={closeDeleteUserModal} maxWidth="max-w-xl">
         {deleteUserTarget ? (
           <div className="space-y-5 pb-4">
             <div className="rounded-xl border border-red-200 bg-red-50 p-4">
@@ -728,20 +735,20 @@ export default function Topbar({ leadingContent }: TopbarProps) {
 
             <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Name</p>
+                <p className="text-xs font-semibold text-slate-500">Name</p>
                 <p className="mt-1 font-semibold text-slate-900">{deleteUserTarget.name || "Unnamed user"}</p>
               </div>
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Email</p>
+                <p className="text-xs font-semibold text-slate-500">Email</p>
                 <p className="mt-1 break-all text-slate-700">{deleteUserTarget.email || "No email"}</p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Job Role</p>
+                  <p className="text-xs font-semibold text-slate-500">Job role</p>
                   <p className="mt-1 text-slate-700">{deleteUserTarget.job_role || "Not set"}</p>
                 </div>
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">System Role</p>
+                  <p className="text-xs font-semibold text-slate-500">System role</p>
                   <p className="mt-1 text-slate-700">{deleteUserTarget.system_role || "user"}</p>
                 </div>
               </div>

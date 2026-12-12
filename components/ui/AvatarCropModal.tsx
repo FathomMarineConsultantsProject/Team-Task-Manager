@@ -128,13 +128,13 @@ export default function AvatarCropModal({
     <ModalPortal>
       <div className="fixed inset-0 z-[10001] flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
         <div
-          className="relative flex flex-col w-full max-w-md rounded-2xl bg-white shadow-2xl overflow-hidden"
+          className="relative flex flex-col w-full max-w-md rounded-lg bg-white shadow-lg overflow-hidden"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
             <h3 className="text-base font-semibold text-slate-900">
-              Crop Profile Photo
+              Crop profile photo
             </h3>
             <button
               type="button"
@@ -159,7 +159,7 @@ export default function AvatarCropModal({
               onZoomChange={setZoom}
               onCropComplete={onCropComplete}
               style={{
-                containerStyle: { background: "#0f172a" },
+                containerStyle: { background: "#000000" },
               }}
             />
           </div>

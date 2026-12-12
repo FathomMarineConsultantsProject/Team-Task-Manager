@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAllRows } from "@/lib/fetchAll";
 import { Fragment, useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import { BarChart3, ChevronLeft, ChevronRight, LayoutGrid, Layers, Share2, Calendar, ZoomIn } from "lucide-react";
@@ -128,7 +129,7 @@ function layoutTabClass(active: boolean) {
 }
 
 const taskCardClass =
-  "rounded-[10px] border border-slate-200 bg-white px-2.5 py-2 shadow-sm transition duration-150 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md";
+  "rounded-[10px] border border-slate-200 bg-white px-2.5 py-2 shadow-sm transition duration-150 hover:border-slate-300 hover:shadow-md";
 
 function toDateInputValue(date: Date) {
   return date.toISOString().slice(0, 10);
@@ -300,7 +301,7 @@ export default function RoadmapGrid() {
         }
 
         const [taskResult, columnResult] = await Promise.all([
-          supabase
+          fetchAllRows(() => supabase
           .from("tasks")
           .select(
             `
@@ -322,7 +323,8 @@ export default function RoadmapGrid() {
             `,
           )
           .in("project_id", accessibleProjectIds)
-          .order("created_at", { ascending: false, nullsFirst: false }),
+          .order("created_at", { ascending: false, nullsFirst: false })
+          .order("id")),
           supabase
             .from("project_board_columns")
             .select("id, project_id, title, sort_order, color_key, stage_type, status_key")
@@ -612,7 +614,7 @@ export default function RoadmapGrid() {
   const selectedProjectLabel =
     selectedProjectId === "all"
       ? "All Projects"
-      : allProjects.find((project) => project.id === selectedProjectId)?.name ?? "All Projects";
+      : allProjects.find((project) => project.id === selectedProjectId)?.name ?? "All projects";
 
   const handleWeekShift = (direction: -1 | 1) => {
     if (!currentWeek) {
@@ -712,11 +714,11 @@ export default function RoadmapGrid() {
     return (
       <div className="space-y-6">
         <div className="h-8 w-48 animate-pulse rounded-full bg-slate-100" />
-        <div className="rounded-2xl border border-slate-200 bg-white px-5 py-5 shadow-sm sm:px-6">
+        <div className="rounded-lg border border-slate-200 bg-white px-5 py-5 shadow-sm sm:px-6">
           <div className="h-6 w-64 animate-pulse rounded-full bg-slate-100" />
           <div className="mt-6 grid grid-cols-7 gap-3">
             {Array.from({ length: 7 }, (_, index) => (
-              <div key={index} className="h-24 animate-pulse rounded-2xl bg-slate-50" />
+              <div key={index} className="h-24 animate-pulse rounded-lg bg-slate-50" />
             ))}
           </div>
         </div>
@@ -726,7 +728,7 @@ export default function RoadmapGrid() {
 
   if (loadError) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
         <p className="text-sm font-semibold text-slate-900">Roadmap unavailable</p>
         <p className="mt-2 text-sm text-slate-500">{loadError}</p>
       </div>
@@ -737,15 +739,15 @@ export default function RoadmapGrid() {
     return (
       <div className="space-y-4">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <h1 className="text-3xl font-semibold tracking-tight text-slate-900">Roadmap</h1>
+          <h1 className="text-2xl font-semibold text-slate-900">Roadmap</h1>
           <label className="flex items-center gap-3 text-sm font-medium text-slate-600">
             <span>Project</span>
             <select
-              className="min-w-[220px] rounded-2xl border border-slate-200 bg-white px-4 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-300"
+              className="min-w-[220px] rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-300"
               value={selectedProjectId}
               onChange={(event) => setSelectedProjectId(event.target.value)}
             >
-              <option value="all">All Projects</option>
+              <option value="all">All projects</option>
               {allProjects.map((project) => (
                 <option key={project.id} value={project.id}>
                   {project.name ?? "Untitled project"}
@@ -755,7 +757,7 @@ export default function RoadmapGrid() {
           </label>
         </div>
 
-        <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-8 text-center">
+        <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 p-8 text-center">
           <p className="text-sm font-semibold text-slate-900">No roadmap data yet</p>
           <p className="mt-2 text-sm text-slate-500">Add dated tasks to populate the roadmap timeline.</p>
         </div>
@@ -766,17 +768,17 @@ export default function RoadmapGrid() {
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <h1 className="text-3xl font-semibold tracking-tight text-slate-900">Roadmap</h1>
+        <h1 className="text-2xl font-semibold text-slate-900">Roadmap</h1>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <label className="flex items-center gap-3 text-sm font-medium text-slate-600">
             <span>Project</span>
             <select
-              className="min-w-[220px] rounded-2xl border border-slate-200 bg-white px-4 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-300"
+              className="min-w-[220px] rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-300"
               value={selectedProjectId}
               onChange={(event) => setSelectedProjectId(event.target.value)}
             >
-              <option value="all">All Projects</option>
+              <option value="all">All projects</option>
               {allProjects.map((project) => (
                 <option key={project.id} value={project.id}>
                   {project.name ?? "Untitled project"}
@@ -799,18 +801,18 @@ export default function RoadmapGrid() {
       </div>
 
       {toastMessage && (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
           {toastMessage}
         </div>
       )}
 
       {!profile?.id && searchParams.get("projectId") && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
           Please log in to view shared roadmap
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white px-5 py-5 shadow-sm sm:px-6">
+      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white px-5 py-5 shadow-sm sm:px-6">
         <div className="flex items-center justify-between gap-4 border-b border-slate-100 pb-4">
           <div className="flex items-center gap-4">
             {/* Prev/Next navigation */}
@@ -818,7 +820,7 @@ export default function RoadmapGrid() {
               <>
                 <button type="button" className={navigationButtonClass} onClick={() => handleWeekShift(-1)}><ChevronLeft className="h-4 w-4" /></button>
                 <div className="text-center">
-                  <p className="text-xs font-semibold uppercase tracking-[0.28em] text-slate-400">Current week</p>
+                  <p className="text-xs font-semibold text-slate-400">Current week</p>
                   <p className="mt-1 text-xl font-bold text-slate-900">{formatWeekLabel(currentWeek.start, currentWeek.end)}</p>
                 </div>
                 <button type="button" className={navigationButtonClass} onClick={() => handleWeekShift(1)}><ChevronRight className="h-4 w-4" /></button>
@@ -832,7 +834,7 @@ export default function RoadmapGrid() {
                 <>
                   <button type="button" className={navigationButtonClass} onClick={() => setMonthOffset(o => o - 1)}><ChevronLeft className="h-4 w-4" /></button>
                   <div className="text-center">
-                    <p className="text-xs font-semibold uppercase tracking-[0.28em] text-slate-400">Monthly view</p>
+                    <p className="text-xs font-semibold text-slate-400">Monthly view</p>
                     <p className="mt-1 text-xl font-bold text-slate-900">{monthLabel}</p>
                   </div>
                   <button type="button" className={navigationButtonClass} onClick={() => setMonthOffset(o => o + 1)}><ChevronRight className="h-4 w-4" /></button>
@@ -856,13 +858,13 @@ export default function RoadmapGrid() {
         {zoom === "week" && (
         <div className="mb-4 mt-4 flex flex-wrap gap-2">
           <button type="button" className={layoutTabClass(layout === "gantt")} onClick={() => setLayout("gantt")}>
-            <BarChart3 className="h-4 w-4 shrink-0" /><span>Gantt Chart</span>
+            <BarChart3 className="h-4 w-4 shrink-0" /><span>Gantt chart</span>
           </button>
           <button type="button" className={layoutTabClass(layout === "kanban")} onClick={() => setLayout("kanban")}>
-            <LayoutGrid className="h-4 w-4 shrink-0" /><span>Kanban Swimlanes</span>
+            <LayoutGrid className="h-4 w-4 shrink-0" /><span>Kanban swimlanes</span>
           </button>
           <button type="button" className={layoutTabClass(layout === "epic")} onClick={() => setLayout("epic")}>
-            <Layers className="h-4 w-4 shrink-0" /><span>By Epic</span>
+            <Layers className="h-4 w-4 shrink-0" /><span>By epic</span>
           </button>
         </div>
         )}
@@ -870,14 +872,14 @@ export default function RoadmapGrid() {
 
         {zoom === "week" && layout === "gantt" && (
         <div className="mt-5 grid min-w-[1180px] grid-cols-[190px_repeat(7,minmax(145px,1fr))] gap-2 text-xs text-slate-500">
-          <div className="font-semibold text-slate-900">Project / Task</div>
+          <div className="font-semibold text-slate-900">Project / task</div>
           {currentWeekDays.map((day) => {
             const dayStart = new Date(day.date);
             dayStart.setHours(0, 0, 0, 0);
             const isToday = dayStart.getTime() === todayStartTime;
             return (
               <div key={day.key} className={["rounded-lg px-2 py-2 text-center", isToday ? "bg-blue-50" : ""].join(" ")}>
-                <div className="text-[11px] font-semibold uppercase tracking-[0.25em] text-slate-400">{day.label}</div>
+                <div className="text-[11px] font-semibold text-slate-400">{day.label}</div>
                 <div className={["mt-1 text-sm font-semibold", isToday ? "text-blue-700" : "text-slate-900"].join(" ")}>{day.dayNumber}</div>
               </div>
             );
@@ -920,7 +922,7 @@ export default function RoadmapGrid() {
                                   <p className="line-clamp-2 text-sm font-medium leading-tight text-slate-900">{task.title ?? "Untitled task"}</p>
                                   <p className="mt-1 text-[11px] font-normal leading-[1.3] text-slate-600">{ganttAssigneeName}</p>
                                 </div>
-                                <span className={"inline-flex max-w-fit whitespace-nowrap items-center rounded-full px-2 py-[2px] text-[10px] font-semibold leading-none uppercase tracking-[0.08em] " + styles.badge}>{styles.label}</span>
+                                <span className={"inline-flex max-w-fit whitespace-nowrap items-center rounded-full px-2 py-[2px] text-xs font-semibold leading-none " + styles.badge}>{styles.label}</span>
                               </div>
                             </button>
                           );
@@ -942,7 +944,7 @@ export default function RoadmapGrid() {
               return (
                 <div key={column.key}>
                   <div className="mb-3 flex items-center justify-between gap-3 rounded-md px-3 py-2 text-xs font-semibold" style={{ backgroundColor: `${column.color}15`, color: column.color }}>
-                    <span className="break-words uppercase tracking-[0.08em]">{column.title}</span>
+                    <span className="break-words">{column.title}</span>
                     <span className="shrink-0">{tasks.length}</span>
                   </div>
                   {tasks.map((task) => (
@@ -1051,7 +1053,7 @@ export default function RoadmapGrid() {
               {/* Day-of-week header */}
               <div className="grid grid-cols-7 border-b border-slate-200">
                 {dayNames.map((dn, i) => (
-                  <div key={dn} className={`px-2 py-2 text-center text-[11px] font-semibold uppercase tracking-wider ${i === 0 || i === 6 ? "text-orange-400" : "text-slate-400"}`}>
+                  <div key={dn} className={`px-2 py-2 text-center text-[11px] font-semiboldr ${i === 0 || i === 6 ? "text-orange-400" : "text-slate-400"}`}>
                     {dn}
                   </div>
                 ))}

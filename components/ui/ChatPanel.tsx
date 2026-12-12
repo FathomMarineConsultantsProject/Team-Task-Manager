@@ -165,7 +165,7 @@ export default function ChatPanel({
 
       {/* Chat panel — positioned to the right */}
       <div
-        className="fixed z-[10000] flex flex-col bg-white rounded-2xl shadow-2xl border border-slate-200/60 overflow-hidden"
+        className="fixed z-[10000] flex flex-col bg-white rounded-lg shadow-lg border border-slate-200/60 overflow-hidden"
         style={{
           top: "50%",
           right: "clamp(16px, 3vw, 48px)",
@@ -182,7 +182,7 @@ export default function ChatPanel({
               <MessageSquare size={14} />
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-slate-900 truncate">Live Chat</p>
+              <p className="text-sm font-semibold text-slate-900 truncate">Live chat</p>
               <p className="text-[11px] text-slate-400 truncate">{taskTitle}</p>
             </div>
           </div>

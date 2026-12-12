@@ -151,7 +151,7 @@ export default function WorkdayExtensionModal({ isOpen, taskTitle, schedule, get
 
   return (
     <Modal
-      title="Extend Today’s Work Hours"
+      title="Extend today’s work hours"
       isOpen={isOpen}
       onClose={onClose}
       footer={(
@@ -170,7 +170,7 @@ export default function WorkdayExtensionModal({ isOpen, taskTitle, schedule, get
           {extension ? <p className="mt-1 font-medium text-blue-700">Currently extended until {displayTime(extension.extendedUntilLocalTime)}</p> : null}
         </div>
         <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Extend until</p>
+          <p className="mb-2 text-xs font-semibold text-slate-500">Extend until</p>
           <p className="mb-2 text-xs text-slate-500">Extend this task for today, up to midnight.</p>
           <div className="flex flex-wrap gap-2">
             {availableQuickTimes.map((time) => (

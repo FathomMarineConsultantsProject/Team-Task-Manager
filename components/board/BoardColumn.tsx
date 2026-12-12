@@ -22,6 +22,7 @@ interface BoardColumnProps {
   onQuickAddTask?: (columnId: ColumnId) => void;
   onExportTasks?: (columnId: ColumnId) => Promise<void> | void;
   onClaimTask?: (taskId: string) => Promise<void> | void;
+  onCompleteTask?: (taskId: string, column: ColumnId) => void;
   onMarkReviewed?: (taskId: string) => Promise<void> | void;
   onExtendWorkday?: (taskId: string) => void;
   canExtendWorkday?: (task: Task) => boolean;
@@ -95,6 +96,7 @@ export default function BoardColumn({
   onQuickAddTask,
   onExportTasks,
   onClaimTask,
+  onCompleteTask,
   onMarkReviewed,
   onExtendWorkday,
   canClaim = false,
@@ -252,12 +254,12 @@ export default function BoardColumn({
       onDragOver={handleDragOver}
       onDrop={handleDrop}
       onDragLeave={handleDragLeave}
-      className={`group flex w-[290px] shrink-0 flex-col rounded-2xl ${columnRing} p-4 shadow-[0_18px_35px_-30px_rgba(15,23,42,0.45)] transition ${
+      className={`group flex w-[320px] shrink-0 flex-col rounded-lg ${columnRing} p-3 transition ${
         isColumnDragging ? "opacity-40 scale-[0.98]" : ""
       }`}
     >
-      <div className={`relative flex items-center justify-between rounded-xl px-2 py-2 ${accent.tint}`}>
-        <span aria-hidden="true" className={`absolute inset-y-1 left-0 w-1 rounded-full ${accent.indicator}`} />
+      <div className={`relative flex items-center justify-between rounded-lg py-2 pl-5 pr-1`}>
+        <span aria-hidden="true" className={`absolute left-2 top-1/2 h-2 w-2 -translate-y-1/2 rounded-full ${accent.indicator}`} />
         <div className="flex items-center gap-1.5 min-w-0 flex-1 mr-2">
           {!isLocked && canManageColumns ? (
             <div
@@ -279,7 +281,7 @@ export default function BoardColumn({
               <Lock size={13} className="mr-0.5 text-slate-400" aria-hidden="true" />
             </span>
           ) : null}
-          <div className={`ml-1 text-xs font-semibold uppercase tracking-[0.35em] truncate ${accent.text}`} title={title}>
+          <div className={`ml-1 text-sm font-semibold truncate text-slate-900`} title={title}>
             {title}
           </div>
           {trackManHours ? <Clock3 size={13} className={`${accent.text} shrink-0 opacity-65`} aria-label="Tracks man-hours" /> : null}
@@ -306,9 +308,9 @@ export default function BoardColumn({
             </button>
             {isViewMenuOpen ? (
               <div className="absolute right-0 top-8 z-50 w-56 rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-700 shadow-lg">
-                <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Sort &amp; Filter</div>
+                <div className="text-xs font-semiboldr text-slate-500">Sort &amp; filter</div>
                 <div className="my-2 border-t border-slate-100" />
-                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Sort by</label>
+                <label className="mb-1 block text-xs font-semiboldr text-slate-400">Sort by</label>
                 <select
                   value={currentSortBy}
                   onChange={(event) => handleSortByChange(event.target.value as ColumnSortOption)}
@@ -319,7 +321,7 @@ export default function BoardColumn({
                   ))}
                 </select>
                 <div className="my-2 border-t border-slate-100" />
-                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Due</label>
+                <label className="mb-1 block text-xs font-semiboldr text-slate-400">Due</label>
                 <select
                   value={draftViewState.dateFilter ?? "all"}
                   onChange={(event) => setDraftViewState((current) => ({ ...current, dateFilter: event.target.value as ColumnDateFilter }))}
@@ -340,7 +342,7 @@ export default function BoardColumn({
               </div>
             ) : null}
           </div>
-          <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] ${accent.border} ${accent.text} ${accent.tint}`}>
+          <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${accent.border} ${accent.text} ${accent.tint}`}>
             {tasks.length}
           </span>
           <div ref={menuRef} className="relative" onClick={handleMenuClick}>
@@ -367,7 +369,7 @@ export default function BoardColumn({
                   className="flex w-full items-center gap-2 px-3 py-2 text-left transition hover:bg-slate-50"
                 >
                   <Plus size={14} />
-                  Add Task
+                  Add task
                 </button>
                 <button
                   type="button"
@@ -375,7 +377,7 @@ export default function BoardColumn({
                   className="flex w-full items-center gap-2 px-3 py-2 text-left transition hover:bg-slate-50"
                 >
                   <FileDown size={14} />
-                  Export Tasks
+                  Export tasks
                 </button>
                 {canManageColumns ? (
                   <>
@@ -390,7 +392,7 @@ export default function BoardColumn({
                       className="flex w-full items-center gap-2 px-3 py-2 text-left transition hover:bg-slate-50 text-slate-700"
                     >
                       <Pencil size={14} />
-                      Edit Column
+                      Edit column
                     </button>
                     {!isLocked ? <button
                       type="button"
@@ -402,7 +404,7 @@ export default function BoardColumn({
                       className="flex w-full items-center gap-2 px-3 py-2 text-left transition hover:bg-red-50 text-red-600"
                     >
                       <Trash2 size={14} />
-                      Delete Column
+                      Delete column
                     </button> : null}
                   </>
                 ) : null}
@@ -425,6 +427,7 @@ export default function BoardColumn({
             onEditTask={onEditTask}
             onOpenDetails={() => onOpenTaskDetails?.(task.id, columnId)}
             onClaimTask={onClaimTask}
+            onCompleteTask={onCompleteTask}
             onMarkReviewed={onMarkReviewed}
             onExtendWorkday={onExtendWorkday}
             canClaim={canClaim}
@@ -439,7 +442,7 @@ export default function BoardColumn({
           />
         ))}
         {tasks.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-5 text-center text-xs font-medium uppercase tracking-wide text-slate-500">
+          <div className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-5 text-center text-xs font-medium text-slate-500">
             No tasks in this column
           </div>
         ) : null}

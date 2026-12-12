@@ -60,7 +60,7 @@ export default function Modal({ title, isOpen, onClose, children, footer, maxWid
         onClick={onClose}
       >
         <div
-          className={`relative w-full ${maxWidth || "max-w-lg"} rounded-xl bg-white shadow-2xl overflow-hidden flex flex-col max-h-[90vh]`}
+          className={`relative w-full ${maxWidth || "max-w-lg"} rounded-xl bg-white shadow-lg overflow-hidden flex flex-col max-h-[90vh]`}
           onClick={stopPropagation}
         >
           <div className="flex items-center justify-between px-6 pt-6 pb-2">

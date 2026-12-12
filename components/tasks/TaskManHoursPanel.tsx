@@ -28,7 +28,7 @@ function PanelContent({ summary }: { summary: LiveTaskManHoursSummary }) {
   return (
     <div className="p-3.5">
       <div className="border-b border-slate-100 pb-2.5">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Live Man-Hours</p>
+        <p className="text-xs font-semibold text-slate-500">Live man-hours</p>
         <p className="mt-1.5 break-words text-sm font-semibold leading-snug text-slate-950">{summary.taskTitle}</p>
         <div className="mt-1.5 flex flex-wrap items-center gap-1">
           <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${STATUS_CONFIG[status].badge}`}>{STATUS_CONFIG[status].label}</span>
@@ -62,5 +62,5 @@ export default function TaskManHoursPanel({ summary, variant = "embedded" }: Tas
     return <section className="min-[1700px]:hidden overflow-hidden rounded-xl border border-slate-200 bg-slate-50/60"><PanelContent summary={summary} /></section>;
   }
 
-  return <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl" aria-label="Live Man-Hours"><PanelContent summary={summary} /></section>;
+  return <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl" aria-label="Live man-hours"><PanelContent summary={summary} /></section>;
 }

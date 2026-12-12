@@ -18,7 +18,7 @@ export const COLUMN_COLORS: Record<
   { label: string; swatch: string; border: string; text: string; tint: string; indicator: string }
 > = {
   slate: { label: "Slate", swatch: "bg-slate-500", border: "border-slate-300", text: "text-slate-700", tint: "bg-slate-50/80", indicator: "bg-slate-500" },
-  blue: { label: "Blue", swatch: "bg-blue-500", border: "border-blue-200", text: "text-blue-700", tint: "bg-blue-50/80", indicator: "bg-blue-500" },
+  blue: { label: "Blue", swatch: "bg-sky-500", border: "border-sky-200", text: "text-sky-700", tint: "bg-sky-50/80", indicator: "bg-sky-500" },
   indigo: { label: "Indigo", swatch: "bg-indigo-500", border: "border-indigo-200", text: "text-indigo-700", tint: "bg-indigo-50/80", indicator: "bg-indigo-500" },
   purple: { label: "Purple", swatch: "bg-purple-500", border: "border-purple-200", text: "text-purple-700", tint: "bg-purple-50/80", indicator: "bg-purple-500" },
   pink: { label: "Pink", swatch: "bg-pink-500", border: "border-pink-200", text: "text-pink-700", tint: "bg-pink-50/80", indicator: "bg-pink-500" },

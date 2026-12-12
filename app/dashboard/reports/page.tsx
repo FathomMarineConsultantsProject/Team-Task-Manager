@@ -1,19 +1,15 @@
 "use client";
 
+import { fetchAllRows, fetchByIds } from "@/lib/fetchAll";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   BarChart3,
-  TrendingUp,
-  AlertTriangle,
   CheckCircle2,
   Activity,
   Loader2,
   Filter,
   FileText,
-  Clock,
-  Zap,
-  Target,
   ArrowRight,
   Plus,
   UserPlus,
@@ -548,29 +544,17 @@ type ProjectManagerRecommendation = {
 function KpiCard({
   label,
   value,
-  icon: Icon,
-  color,
   subtitle,
 }: {
   label: string;
   value: string | number;
-  icon: React.ElementType;
-  color: string;
   subtitle?: string;
 }) {
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition-all hover:shadow-md hover:-translate-y-0.5">
-      <div className="absolute inset-0 opacity-[0.03]" style={{ background: `linear-gradient(135deg, ${color}, transparent)` }} />
-      <div className="relative flex items-start justify-between">
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">{label}</p>
-          <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">{value}</p>
-          {subtitle && <p className="mt-1 text-xs text-slate-500">{subtitle}</p>}
-        </div>
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl" style={{ backgroundColor: `${color}18` }}>
-          <Icon size={18} style={{ color }} />
-        </div>
-      </div>
+    <div className="rounded-lg border border-slate-200 bg-white p-4">
+      <p className="text-sm text-slate-600">{label}</p>
+      <p className="mt-2 text-2xl font-semibold tabular-nums text-slate-900">{value}</p>
+      {subtitle && <p className="mt-1 text-xs text-slate-500">{subtitle}</p>}
     </div>
   );
 }
@@ -868,7 +852,7 @@ function buildClientRecommendationCards(report: ExecutiveReportData): ProjectMan
   if (generatedRecommendations[4]) clientNextSteps.splice(1, 0, generatedRecommendations[4]);
 
   return [
-    { title: "Delivery Focus", color: "#2563eb", bullets: deliveryFocus.slice(0, 4) },
+    { title: "Delivery Focus", color: "var(--chart-a)", bullets: deliveryFocus.slice(0, 4) },
     { title: "Priority Actions", color: "#f59e0b", bullets: priorityActions.slice(0, 4) },
     { title: "Schedule Confidence", color: "#6c4ff6", bullets: scheduleConfidence.slice(0, 4) },
     { title: "Client Next Steps", color: "#16a34a", bullets: clientNextSteps.slice(0, 4) },
@@ -1239,7 +1223,7 @@ function buildGanttPdfData(
 function ReportSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm overflow-hidden">
-      <h2 className="text-base font-bold uppercase tracking-[0.14em] text-slate-600">{title}</h2>
+      <h2 className="text-base font-bold text-slate-600">{title}</h2>
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -1252,12 +1236,12 @@ function MiniMetric({ label, value, tone = "slate" }: { label: string; value: st
     amber: "bg-amber-50 text-amber-700 border-amber-200",
     red: "bg-red-50 text-red-700 border-red-200",
     blue: "bg-blue-50 text-blue-700 border-blue-200",
-    purple: "bg-violet-50 text-violet-700 border-violet-200",
+    purple: "bg-violet-50 text-blue-600 border-violet-200",
   }[tone];
 
   return (
     <div className={`rounded-xl border px-4 py-3 ${toneClass}`}>
-      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] opacity-70">{label}</p>
+      <p className="text-xs font-semibold opacity-70">{label}</p>
       <p className="mt-1.5 text-2xl font-bold tabular-nums">{value}</p>
     </div>
   );
@@ -1272,7 +1256,7 @@ function TaskTable({ tasks, emptyLabel = "No tasks" }: { tasks: ReportTaskItem[]
     <div className="overflow-hidden rounded-lg border border-slate-200">
       <table className="w-full text-sm table-fixed">
         <thead className="bg-slate-50">
-          <tr className="text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+          <tr className="text-left text-xs font-semibold text-slate-400">
             <th className="w-[40%] px-3 py-2">Task</th>
             <th className="w-[20%] px-3 py-2">Owner</th>
             <th className="w-[18%] px-3 py-2">Due</th>
@@ -1325,24 +1309,24 @@ function ReportEffortSection({ report, clientSafe = false }: { report: Executive
       </div>
       <div className={`mt-5 grid gap-5 ${clientSafe ? "" : "xl:grid-cols-2"}`}>
         <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Highest-Effort Tasks</p>
+          <p className="mb-2 text-xs font-semibold text-slate-400">Highest-Effort Tasks</p>
           <div className="overflow-hidden rounded-lg border border-slate-200"><table className="w-full text-xs">
-            <thead className="bg-slate-50 text-left text-[9px] font-semibold uppercase tracking-wider text-slate-400"><tr><th className="px-3 py-2">Task</th><th className="px-3 py-2">Status</th><th className="px-3 py-2 text-right">Active</th><th className="px-3 py-2 text-right">Total</th></tr></thead>
+            <thead className="bg-slate-50 text-left text-xs font-semiboldr text-slate-400"><tr><th className="px-3 py-2">Task</th><th className="px-3 py-2">Status</th><th className="px-3 py-2 text-right">Active</th><th className="px-3 py-2 text-right">Total</th></tr></thead>
             <tbody>{effort.highestEffortTasks.map((task) => <tr key={task.taskId} className="border-t border-slate-100"><td className="break-words px-3 py-2 font-medium text-slate-900">{task.title}</td><td className="px-3 py-2 text-slate-600">{friendlyStatus(task.status)}{task.isRunning ? " - Running" : ""}</td><td className="px-3 py-2 text-right text-slate-700">{formatManHours(task.activeDurationSeconds)}</td><td className="px-3 py-2 text-right font-semibold text-slate-800">{formatManHours(task.totalManHoursSeconds)}</td></tr>)}</tbody>
           </table></div>
         </div>
         {!clientSafe && <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Individual Team Effort</p>
+          <p className="mb-2 text-xs font-semibold text-slate-400">Individual Team Effort</p>
           <div className="overflow-hidden rounded-lg border border-slate-200"><table className="w-full text-xs">
-            <thead className="bg-slate-50 text-left text-[9px] font-semibold uppercase tracking-wider text-slate-400"><tr><th className="px-3 py-2">Member</th><th className="px-3 py-2 text-right">Effort</th><th className="px-3 py-2 text-right">Share</th><th className="px-3 py-2 text-right">Active</th></tr></thead>
+            <thead className="bg-slate-50 text-left text-xs font-semiboldr text-slate-400"><tr><th className="px-3 py-2">Member</th><th className="px-3 py-2 text-right">Effort</th><th className="px-3 py-2 text-right">Share</th><th className="px-3 py-2 text-right">Active</th></tr></thead>
             <tbody>{effort.team.map((member) => <tr key={member.userId ?? member.name} className="border-t border-slate-100"><td className="px-3 py-2 font-medium text-slate-900">{member.name}</td><td className="px-3 py-2 text-right">{formatManHours(member.manHoursSeconds)}</td><td className="px-3 py-2 text-right">{member.sharePercent}%</td><td className="px-3 py-2 text-right">{member.activeTaskCount}</td></tr>)}</tbody>
           </table></div>
         </div>}
       </div>
       <div className="mt-5">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Task Effort Details</p>
+        <p className="mb-2 text-xs font-semibold text-slate-400">Task Effort Details</p>
         <div className="overflow-x-auto rounded-lg border border-slate-200"><table className="w-full min-w-[620px] text-xs">
-          <thead className="bg-slate-50 text-left text-[9px] font-semibold uppercase tracking-wider text-slate-400"><tr><th className="px-3 py-2">Task</th><th className="px-3 py-2">Status</th><th className="px-3 py-2 text-right">Active Work</th><th className="px-3 py-2 text-right">Total Effort</th>{!clientSafe && <th className="px-3 py-2">Assignees</th>}</tr></thead>
+          <thead className="bg-slate-50 text-left text-xs font-semiboldr text-slate-400"><tr><th className="px-3 py-2">Task</th><th className="px-3 py-2">Status</th><th className="px-3 py-2 text-right">Active Work</th><th className="px-3 py-2 text-right">Total Effort</th>{!clientSafe && <th className="px-3 py-2">Assignees</th>}</tr></thead>
           <tbody>{taskRows.map((task) => <tr key={task.taskId} className="border-t border-slate-100 align-top"><td className="break-words px-3 py-2 font-medium text-slate-900">{task.title}</td><td className="px-3 py-2 text-slate-600">{friendlyStatus(task.status)}{task.isRunning ? " - Running" : ""}</td><td className="px-3 py-2 text-right">{task.trackingState === "tracked" ? formatManHours(task.activeDurationSeconds) : "Not tracked"}</td><td className="px-3 py-2 text-right font-semibold">{task.trackingState === "tracked" ? formatManHours(task.totalManHoursSeconds) : "Not tracked"}</td>{!clientSafe && <td className="px-3 py-2 text-slate-600">{task.assignees.map((assignee) => `${assignee.name} (${formatManHours(assignee.manHoursSeconds)})`).join(", ") || "Unassigned"}</td>}</tr>)}</tbody>
         </table></div>
         {effort.tasks.length > taskRows.length && <p className="mt-2 text-xs text-slate-500">Showing 10 of {effort.tasks.length} tasks. The PDF includes the full effort table.</p>}
@@ -1355,7 +1339,6 @@ function ExecutiveReport({ report }: { report: ExecutiveReportData }) {
   if (report.audience === "client") return <ClientExecutiveReport report={report} />;
 
   const riskTone = report.health.riskLevel === "High" ? "red" : report.health.riskLevel === "Medium" ? "amber" : "green";
-  const healthDot = report.health.riskLevel === "High" ? "🔴" : report.health.riskLevel === "Medium" ? "🟡" : "🟢";
   const healthLabel = report.health.riskLevel === "High" ? "At Risk" : report.health.riskLevel === "Medium" ? "Attention Required" : "Healthy";
   const activeTasks = Math.max(0, report.kpis.total - report.kpis.completed);
   const visibleStageDistribution = report.stageDistribution?.length ? report.stageDistribution : report.statusDistribution;
@@ -1365,28 +1348,22 @@ function ExecutiveReport({ report }: { report: ExecutiveReportData }) {
   return (
     <div className="space-y-6">
       {/* ── Cover Page ── */}
-      <div className="rounded-2xl border border-slate-800 bg-[#050816] p-8 text-white shadow-lg">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-slate-500">Powered by</p>
-        <p className="mt-1 text-sm font-bold uppercase tracking-[0.2em] text-indigo-300">{BRAND_NAME}</p>
-        <p className="mt-0.5 text-[10px] uppercase tracking-[0.2em] text-slate-500">Executive Reporting System</p>
+      <div className="rounded-lg border border-slate-800 bg-[#0a0a0a] p-8 text-white shadow-lg">
+        <p className="text-sm font-bold text-indigo-300">{BRAND_NAME}</p>
+        <p className="mt-0.5 text-xs text-slate-500">Executive Reporting System</p>
         <h2 className="mt-6 text-3xl font-bold tracking-tight">{report.projectName}</h2>
         <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-slate-300">
           <span>Owner: <strong className="text-white">{report.leads.owner}</strong></span>
-          <span className="text-slate-600">•</span>
           <span>{leadDisplay.label}: <strong className="text-white">{leadDisplay.value}</strong></span>
           {reviewerDisplay && (
             <>
-              <span className="text-slate-600">•</span>
               <span>Reviewer: <strong className="text-white">{reviewerDisplay}</strong></span>
             </>
           )}
-          <span className="text-slate-600">•</span>
           <span>Generated: <strong className="text-white">{formatDate(report.generatedAt)}</strong></span>
-          <span className="text-slate-600">•</span>
           <span>Team: <strong className="text-white">{report.team.length} members</strong></span>
         </div>
         <div className="mt-4 flex items-center gap-2">
-          <span className="text-lg">{healthDot}</span>
           <span className="text-base font-bold text-white">{healthLabel}</span>
         </div>
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -1399,7 +1376,7 @@ function ExecutiveReport({ report }: { report: ExecutiveReportData }) {
             ["Health Score", report.health.healthScore],
           ] as [string, string | number][]).map(([label, value]) => (
             <div key={label} className="rounded-lg bg-white/[0.07] px-3 py-2.5 text-center backdrop-blur-sm">
-              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-400">{label}</p>
+              <p className="text-xs font-semibold text-slate-400">{label}</p>
               <p className="mt-1 text-lg font-bold">{value}</p>
             </div>
           ))}
@@ -1489,11 +1466,11 @@ function ExecutiveReport({ report }: { report: ExecutiveReportData }) {
           </div>
           <div className="mt-4 grid gap-3 md:grid-cols-2">
             <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Overloaded Users</p>
+              <p className="mb-2 text-xs font-semibold text-slate-400">Overloaded Users</p>
               <UserList rows={report.resource.overloaded} emptyLabel="No overloaded users" />
             </div>
             <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Underutilized Users</p>
+              <p className="mb-2 text-xs font-semibold text-slate-400">Underutilized Users</p>
               <UserList rows={report.resource.underutilized} emptyLabel="No underutilized users" />
             </div>
           </div>
@@ -1522,9 +1499,9 @@ function ExecutiveReport({ report }: { report: ExecutiveReportData }) {
             <div className="overflow-x-auto">
               <div style={{ minWidth: 900 }}>
                 <div className="flex border-b border-slate-200 pb-1 mb-2">
-                  <div className="w-[220px] shrink-0 text-[10px] font-semibold uppercase tracking-wider text-slate-400 px-2">Task</div>
-                  <div className="w-[90px] shrink-0 text-[10px] font-semibold uppercase tracking-wider text-slate-400 px-2">Owner</div>
-                  <div className="w-[110px] shrink-0 text-[10px] font-semibold uppercase tracking-wider text-slate-400 px-2">Project Stage</div>
+                  <div className="w-[220px] shrink-0 text-xs font-semiboldr text-slate-400 px-2">Task</div>
+                  <div className="w-[90px] shrink-0 text-xs font-semiboldr text-slate-400 px-2">Owner</div>
+                  <div className="w-[110px] shrink-0 text-xs font-semiboldr text-slate-400 px-2">Project Stage</div>
                   <div className="flex-1 relative" style={{ minWidth: 400 }}>
                     {months.map((m) => (
                       <span key={m.label} className="absolute text-[9px] font-semibold text-slate-400 -top-0.5" style={{ left: `${m.left}%` }}>{m.label}</span>
@@ -1566,7 +1543,7 @@ function ExecutiveReport({ report }: { report: ExecutiveReportData }) {
             <div className="overflow-x-auto">
               <table className="w-full text-sm table-fixed min-w-[700px]">
                 <thead className="bg-slate-50">
-                  <tr className="text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                  <tr className="text-left text-xs font-semibold text-slate-400">
                     <th className="w-[30%] px-3 py-2">Risk</th>
                     <th className="w-[22%] px-3 py-2">Impact</th>
                     <th className="w-[12%] px-3 py-2">Severity</th>
@@ -1599,7 +1576,7 @@ function ExecutiveReport({ report }: { report: ExecutiveReportData }) {
           <div className="overflow-x-auto">
             <table className="w-full text-sm table-fixed min-w-[600px]">
               <thead className="bg-slate-50">
-                <tr className="text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                <tr className="text-left text-xs font-semibold text-slate-400">
                   <th className="w-[35%] px-3 py-2">Action</th>
                   <th className="w-[20%] px-3 py-2">Owner</th>
                   <th className="w-[18%] px-3 py-2">Due Date</th>
@@ -1631,7 +1608,7 @@ function ExecutiveReport({ report }: { report: ExecutiveReportData }) {
           <div className="overflow-x-auto">
             <table className="w-full text-sm table-fixed min-w-[500px]">
               <thead className="bg-slate-50">
-                <tr className="text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                <tr className="text-left text-xs font-semibold text-slate-400">
                   <th className="w-[35%] px-3 py-2">Task</th>
                   <th className="w-[20%] px-3 py-2">Owner</th>
                   <th className="w-[18%] px-3 py-2">Due Date</th>
@@ -1667,7 +1644,7 @@ function ExecutiveReport({ report }: { report: ExecutiveReportData }) {
           <div className="overflow-x-auto">
             <table className="w-full text-xs min-w-[1000px]">
               <thead className="bg-slate-50">
-                <tr className="text-left text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                <tr className="text-left text-xs font-semibold text-slate-400">
                   <th className="px-2 py-2 w-[18%]">Task</th>
                   <th className="px-2 py-2 w-[10%]">Owner</th>
                   <th className="px-2 py-2 w-[10%]">Project Stage</th>
@@ -1706,7 +1683,7 @@ function ExecutiveReport({ report }: { report: ExecutiveReportData }) {
         <div className="grid gap-3 md:grid-cols-2">
           {report.recommendations.map((item, index) => (
             <div key={`ai-${index}`} className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 overflow-hidden">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Recommendation {index + 1}</p>
+              <p className="text-xs font-semibold text-slate-400">Recommendation {index + 1}</p>
               <p className="mt-1.5 text-sm font-medium leading-relaxed text-slate-800 break-words">{item}</p>
             </div>
           ))}
@@ -1764,10 +1741,9 @@ function ClientExecutiveReport({ report }: { report: ExecutiveReportData }) {
   const recommendationCards = buildClientRecommendationCards(report);
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-slate-800 bg-[#050816] p-8 text-white shadow-lg">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-slate-500">Powered by</p>
-        <p className="mt-1 text-sm font-bold uppercase tracking-[0.2em] text-indigo-300">{BRAND_NAME}</p>
-        <p className="mt-0.5 text-[10px] uppercase tracking-[0.2em] text-slate-500">Client Project Report</p>
+      <div className="rounded-lg border border-slate-800 bg-[#0a0a0a] p-8 text-white shadow-lg">
+        <p className="text-sm font-bold text-indigo-300">{BRAND_NAME}</p>
+        <p className="mt-0.5 text-xs text-slate-500">Client Project Report</p>
         <h2 className="mt-6 text-3xl font-bold tracking-tight">{report.projectName}</h2>
         <div className="mt-3 flex flex-wrap gap-4 text-sm text-slate-300">
           <span>Owner: <strong className="text-white">{BRAND_NAME}</strong></span>
@@ -1779,7 +1755,7 @@ function ClientExecutiveReport({ report }: { report: ExecutiveReportData }) {
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[["Total Tasks in Scope", report.kpis.total], ["Completed in Scope", report.kpis.completed], ["Draft Review", report.statusSummary.draftReview], ["Pending Inputs", activitySummary.pendingInputs]].map(([label, value]) => (
             <div key={label} className="rounded-lg bg-white/[0.07] px-3 py-2.5 text-center">
-              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-400">{label}</p>
+              <p className="text-xs font-semibold text-slate-400">{label}</p>
               <p className="mt-1 text-lg font-bold">{value}</p>
             </div>
           ))}
@@ -1800,7 +1776,7 @@ function ClientExecutiveReport({ report }: { report: ExecutiveReportData }) {
         <div className="grid gap-3 sm:grid-cols-6">
           {statusRows.map((row) => (
             <div key={row.label} className="rounded-lg border border-slate-200 bg-white p-3">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">{row.label}</p>
+              <p className="text-xs font-semibold text-slate-400">{row.label}</p>
               <p className="mt-1 text-lg font-bold" style={{ color: row.color }}>{row.value}</p>
             </div>
           ))}
@@ -1844,7 +1820,7 @@ function ClientExecutiveReport({ report }: { report: ExecutiveReportData }) {
             <div className="px-3 py-3 text-sm text-slate-400">No Draft Review tasks in this report scope.</div>
           ) : (
             <table className="w-full text-xs">
-              <thead className="bg-slate-50 text-left text-[9px] font-semibold uppercase tracking-wider text-slate-400"><tr>
+              <thead className="bg-slate-50 text-left text-xs font-semiboldr text-slate-400"><tr>
                 <th className="px-3 py-2">Task</th><th className="px-3 py-2">Expected First Half</th><th className="px-3 py-2">Review Due Status</th><th className="px-3 py-2">Pending Inputs</th>
               </tr></thead>
               <tbody>{draftReviewTasks.map((task) => <tr key={task.id} className="border-t border-slate-100 align-top">
@@ -1919,7 +1895,7 @@ function ClientExecutiveReport({ report }: { report: ExecutiveReportData }) {
       <ReportSection title="Task Register">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] table-fixed text-xs">
-            <thead className="bg-slate-50 text-left text-[9px] font-semibold uppercase tracking-wider text-slate-400"><tr>
+            <thead className="bg-slate-50 text-left text-xs font-semiboldr text-slate-400"><tr>
               <th className="w-[34%] px-3 py-2">Task Name</th><th className="w-[16%] px-3 py-2">Project Stage</th><th className="w-[10%] px-3 py-2">Workflow Progress</th><th className="w-[14%] px-3 py-2">Start Date</th><th className="w-[14%] px-3 py-2">Due Date</th><th className="w-[12%] px-3 py-2">Time Left</th>
             </tr></thead>
             <tbody>{report.taskRegister.map((task) => <tr key={task.id} className="border-t border-slate-100 align-top">
@@ -1937,8 +1913,8 @@ function ClientExecutiveReport({ report }: { report: ExecutiveReportData }) {
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {recommendationCards.map((card) => (
             <div key={card.title} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-              <div className="bg-[#24124d] px-3 py-2">
-                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-white">{card.title}</p>
+              <div className="bg-slate-100 px-3 py-2">
+                <p className="text-xs font-bold text-white">{card.title}</p>
               </div>
               <div className="h-1" style={{ backgroundColor: card.color }} />
               <ul className="space-y-2.5 px-3 py-3 text-xs leading-relaxed text-slate-700">
@@ -1962,7 +1938,7 @@ function TaskTeamTable({ rows }: { rows: TeamContributionRow[] }) {
   return (
     <div className="overflow-hidden rounded-lg border border-slate-200">
       <table className="w-full text-sm">
-        <thead className="bg-slate-50 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+        <thead className="bg-slate-50 text-left text-xs font-semibold text-slate-400">
           <tr>
             <th className="px-3 py-2">User</th>
             <th className="px-3 py-2">Completed</th>
@@ -2011,8 +1987,8 @@ function UserList({ rows, emptyLabel }: { rows: TeamContributionRow[]; emptyLabe
 function UserPerformanceReport({ report }: { report: UserPerformanceReportData }) {
   return (
     <div className="space-y-5">
-      <div className="rounded-xl border border-[#2d1460]/20 bg-[#24124d] p-5 text-white shadow-sm">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-violet-200">User Performance Report</p>
+      <div className="rounded-xl border border-blue-300 bg-slate-100 p-5 text-white shadow-sm">
+        <p className="text-[11px] font-semibold text-violet-200">User Performance Report</p>
         <div className="mt-2 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div>
             <h2 className="text-2xl font-bold tracking-tight">{report.userName}</h2>
@@ -2035,7 +2011,7 @@ function UserPerformanceReport({ report }: { report: UserPerformanceReportData }
       <ReportSection title="2. Work History">
         <div className="overflow-hidden rounded-lg border border-slate-200">
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+            <thead className="bg-slate-50 text-left text-xs font-semibold text-slate-400">
               <tr>
                 <th className="px-3 py-2">Task</th>
                 <th className="px-3 py-2">Assigned Date</th>
@@ -2117,7 +2093,7 @@ function UserPerformanceReport({ report }: { report: UserPerformanceReportData }
           {report.activityTimeline.map((item) => (
             <div key={item.id} className="grid gap-2 rounded-lg border border-slate-200 px-3 py-2 md:grid-cols-[130px_120px_1fr]">
               <span className="text-xs font-semibold text-slate-500">{formatReportDate(item.createdAt)}</span>
-              <span className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">{item.type}</span>
+              <span className="text-xs font-semibold text-slate-400">{item.type}</span>
               <div>
                 <p className="text-sm font-semibold text-slate-900">{item.taskName}</p>
                 <p className="text-xs text-slate-500">{item.detail}</p>
@@ -2142,7 +2118,7 @@ function UserPerformanceReport({ report }: { report: UserPerformanceReportData }
 function AssessmentList({ title, items }: { title: string; items: string[] }) {
   return (
     <div>
-      <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">{title}</p>
+      <p className="mb-2 text-xs font-semibold text-slate-400">{title}</p>
       <div className="space-y-2">
         {items.map((item) => (
           <div key={item} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">{item}</div>
@@ -2241,18 +2217,20 @@ export default function ReportsPage() {
 
       // Fetch tasks, logs, assignees, users, comments, project members, and reviewers in parallel
       const [tasksRes, logsRes, assigneesRes, usersRes, commentsRes, pmRes, reviewersRes, columnsRes] = await Promise.all([
-        supabase
+        fetchAllRows(() => supabase
           .from("tasks")
           .select("id, status, column_id, assigned_to, start_date, end_date, draft_review_started_at, draft_review_due_at, created_at, updated_at, completed_at, project_id, title, description")
-          .in("project_id", projectIds),
-        supabase
+          .in("project_id", projectIds)
+          .order("id")),
+        fetchAllRows(() => supabase
           .from("task_logs")
           .select("id, action, from_status, to_status, created_at, user_id, task_id")
           .order("created_at", { ascending: false })
-          .limit(2000),
-        supabase
+          .order("id"), 2000),
+        fetchAllRows(() => supabase
           .from("task_assignees")
-          .select("task_id, user_id"),
+          .select("task_id, user_id")
+          .order("id")),
         supabase
           .from("users")
           .select("id, name, email, avatar_url"),
@@ -2375,8 +2353,22 @@ export default function ReportsPage() {
   // ── Compute KPIs ──────────────────────────────
   const kpis = useMemo(() => computeKPIs(filteredTasks, reportNow), [filteredTasks, reportNow]);
   const stageDist = useMemo(
-    () => computeProjectStageDistribution(filteredTasks as ReportTaskWithDetails[], filteredProjectColumns),
-    [filteredTasks, filteredProjectColumns],
+    () => {
+      const rows = computeProjectStageDistribution(filteredTasks as ReportTaskWithDetails[], filteredProjectColumns);
+      if (projectFilter !== "all") return rows;
+      // Every project has its own board columns, so add up the ones with the same name.
+      const byName = new Map<string, (typeof rows)[number]>();
+      for (const row of rows) {
+        const key = row.label.trim().toLowerCase();
+        const merged = byName.get(key);
+        if (merged) merged.count += row.count;
+        else byName.set(key, { ...row, columnId: null });
+      }
+      return Array.from(byName.values())
+        .filter((row) => row.count > 0)
+        .sort((a, b) => b.count - a.count);
+    },
+    [filteredTasks, filteredProjectColumns, projectFilter],
   );
   const overviewWorkloadScope = useMemo(
     () => scopeProjectWorkloadInputs(filteredTasks, assignees, users, projectFilter, projectMembers, allProjects),
@@ -2795,12 +2787,12 @@ Utilization: ${utilizationScore}%`;
       if (reportAudience === "client" && aiTasks.length > 0) {
         try {
           const taskIds = aiTasks.map((task) => task.id);
-          const { data: dependencyData, error: dependencyError } = await supabase
+          const { data: dependencyData, error: dependencyError } = await fetchByIds(taskIds, (ids) => supabase
             .from("task_dependencies")
             .select("task_id, title, details, due_at, status, created_at")
-            .in("task_id", taskIds)
+            .in("task_id", ids)
             .eq("status", "pending")
-            .order("created_at", { ascending: true });
+            .order("created_at", { ascending: true }));
 
           if (process.env.NODE_ENV === "development") {
             console.debug("client report scoped task ids", taskIds.length);
@@ -3098,10 +3090,10 @@ Utilization: ${utilizationScore}%`;
 
     const latestTasksById = new Map<string, Partial<ReportTaskWithDetails>>();
     try {
-      const { data: latestTasks, error: latestTasksError } = await supabase
+      const { data: latestTasks, error: latestTasksError } = await fetchByIds(taskIds, (ids) => supabase
         .from("tasks")
         .select("id, status, column_id, project_id, start_date, end_date, draft_review_due_at, completed_at")
-        .in("id", taskIds);
+        .in("id", ids));
 
       if (latestTasksError) {
         console.warn("Client report task refresh unavailable", latestTasksError);
@@ -3117,12 +3109,12 @@ Utilization: ${utilizationScore}%`;
     const pendingDependenciesByTaskId = new Map<string, TaskDependency[]>();
     let dependencyRefreshFailed = false;
     try {
-      const { data: dependencyData, error: dependencyError } = await supabase
+      const { data: dependencyData, error: dependencyError } = await fetchByIds(taskIds, (ids) => supabase
         .from("task_dependencies")
         .select("task_id, title, details, due_at, status, created_at")
-        .in("task_id", taskIds)
+        .in("task_id", ids)
         .eq("status", "pending")
-        .order("created_at", { ascending: true });
+        .order("created_at", { ascending: true }));
 
       if (process.env.NODE_ENV === "development") {
         console.debug("client report scoped task ids", taskIds.length);
@@ -3325,38 +3317,16 @@ Utilization: ${utilizationScore}%`;
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.25em] text-slate-400">Analytics</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-[-0.02em] text-slate-900">
-            {activeTab === "ai" ? "Report Generator" : "Statistics"}
+          <h1 className="text-2xl font-semibold text-slate-900">
+            {activeTab === "ai" ? "Report generator" : "Statistics"}
           </h1>
         </div>
         <div className="flex flex-col items-end gap-2">
-          <div className="flex items-center gap-1.5 rounded-xl border border-slate-200/60 bg-white/80 px-3 py-2 shadow-[0_8px_24px_-16px_rgba(15,23,42,0.5)] backdrop-blur-sm -translate-y-2">
-            {(timerStart && timerNow !== null) ? (
-              (() => {
-                const parts = formatDuration(timerNow - timerStart);
-                const cells = [
-                  { label: "DAYS", value: parts.days },
-                  { label: "HRS", value: parts.hours },
-                  { label: "MIN", value: parts.minutes },
-                  { label: "SEC", value: parts.seconds },
-                ];
-                return cells.map((cell) => (
-                  <div key={cell.label} className="min-w-[52px] rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-1.5 text-center">
-                    <p className="text-[8px] font-semibold uppercase tracking-[0.15em] text-slate-400/90 leading-none mb-1">{cell.label}</p>
-                    <p className="text-[15px] font-bold tabular-nums text-slate-800 leading-none">{cell.value}</p>
-                  </div>
-                ));
-              })()
-            ) : (
-              ["DAYS", "HRS", "MIN", "SEC"].map((label) => (
-                <div key={label} className="min-w-[52px] rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-1.5 text-center">
-                  <p className="text-[8px] font-semibold uppercase tracking-[0.15em] text-slate-400/90 leading-none mb-1">{label}</p>
-                  <p className="text-[15px] font-bold tabular-nums text-slate-800 leading-none">--</p>
-                </div>
-              ))
-            )}
-          </div>
+          {timerStart && timerNow !== null && timerNow >= timerStart ? (
+            <p className="text-sm tabular-nums text-slate-500">
+              Running for {Math.floor((timerNow - timerStart) / 86_400_000)} days
+            </p>
+          ) : null}
           <div className="flex items-center gap-3">
             <Filter size={14} className="text-slate-400" />
             <select
@@ -3364,7 +3334,7 @@ Utilization: ${utilizationScore}%`;
               onChange={(e) => setProjectFilter(e.target.value)}
               className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 focus:border-slate-300 focus:outline-none"
             >
-              <option value="all">All Projects</option>
+              <option value="all">All projects</option>
               {allProjects.map((p) => (
                 <option key={p.id} value={p.id}>{p.name ?? "Unknown"}</option>
               ))}
@@ -3409,19 +3379,19 @@ Utilization: ${utilizationScore}%`;
             <div className="space-y-6">
               {/* KPI Row — 6 report-status cards */}
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
-                <KpiCard label="Total Tasks" value={reportKpis.total} icon={BarChart3} color="#6366f1" subtitle={`${reportKpis.completionRate}% complete`} />
-                <KpiCard label="Not Started" value={reportKpis.notStarted} icon={Target} color={REPORT_STATUS.not_started.color} />
-                <KpiCard label="In Progress" value={reportKpis.inProgress} icon={TrendingUp} color={REPORT_STATUS.in_progress.color} />
-                <KpiCard label="Near Due" value={reportKpis.nearDue} icon={Clock} color={REPORT_STATUS.near_due.color} subtitle="< 48h remaining" />
-                <KpiCard label="Done Early" value={reportKpis.doneEarly} icon={Zap} color={REPORT_STATUS.done_early.color} />
-                <KpiCard label="Overdue" value={reportKpis.overdue} icon={AlertTriangle} color={REPORT_STATUS.overdue.color} />
+                <KpiCard label="Total tasks" value={reportKpis.total} subtitle={`${reportKpis.completionRate}% complete`} />
+                <KpiCard label="Not started" value={reportKpis.notStarted} />
+                <KpiCard label="In progress" value={reportKpis.inProgress} />
+                <KpiCard label="Near due" value={reportKpis.nearDue} subtitle="< 48h remaining" />
+                <KpiCard label="Done early" value={reportKpis.doneEarly} />
+                <KpiCard label="Overdue" value={reportKpis.overdue} />
               </div>
 
               {/* Charts Row */}
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 {/* Project Stage Distribution Pie */}
-                <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Project Stage Distribution</p>
+                <div className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm">
+                  <p className="text-xs font-semibold text-slate-500">Project stage distribution</p>
                   <div className="mt-4 flex items-center justify-center">
                     <ResponsiveContainer width="100%" height={220}>
                       <PieChart>
@@ -3443,7 +3413,7 @@ Utilization: ${utilizationScore}%`;
                         <Tooltip
                           contentStyle={{
                             borderRadius: "12px",
-                            border: "1px solid #e2e8f0",
+                            border: "1px solid var(--tooltip-border)",
                             fontSize: "12px",
                             boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
                           }}
@@ -3462,19 +3432,19 @@ Utilization: ${utilizationScore}%`;
                 </div>
 
                 {/* Velocity Line Chart */}
-                <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Completion Velocity</p>
-                  <p className="mt-1 text-[11px] text-slate-400">Tasks completed per week (last 8 weeks)</p>
+                <div className="rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm">
+                  <p className="text-xs font-semibold text-slate-500">Completed per week</p>
+                  <p className="mt-1 text-[11px] text-slate-400">Last 8 weeks</p>
                   <div className="mt-4">
                     <ResponsiveContainer width="100%" height={220}>
                       <LineChart data={velocity}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                        <CartesianGrid stroke="var(--chart-grid)" />
                         <XAxis dataKey="week" tick={{ fontSize: 11, fill: "#94a3b8" }} />
                         <YAxis tick={{ fontSize: 11, fill: "#94a3b8" }} allowDecimals={false} />
                         <Tooltip
                           contentStyle={{
                             borderRadius: "12px",
-                            border: "1px solid #e2e8f0",
+                            border: "1px solid var(--tooltip-border)",
                             fontSize: "12px",
                             boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
                           }}
@@ -3482,9 +3452,9 @@ Utilization: ${utilizationScore}%`;
                         <Line
                           type="monotone"
                           dataKey="completed"
-                          stroke="#6366f1"
+                          stroke="var(--chart-a)"
                           strokeWidth={2.5}
-                          dot={{ fill: "#6366f1", r: 4 }}
+                          dot={{ fill: "var(--chart-a)", r: 4 }}
                           activeDot={{ r: 6 }}
                         />
                       </LineChart>
@@ -3496,8 +3466,8 @@ Utilization: ${utilizationScore}%`;
               {/* Workload + Overdue Row */}
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 {/* Workload Bar Chart */}
-                <div className="flex flex-col rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Team Workload</p>
+                <div className="flex flex-col rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm">
+                  <p className="text-xs font-semibold text-slate-500">Team workload</p>
                   {workload.length === 0 ? (
                     <p className="mt-4 text-sm text-slate-500">No assigned tasks found.</p>
                   ) : (
@@ -3508,13 +3478,13 @@ Utilization: ${utilizationScore}%`;
                           <YAxis
                             type="category"
                             dataKey="name"
-                            tick={{ fontSize: 11, fill: "#475569" }}
+                            tick={{ fontSize: 11, fill: "var(--chart-tick)" }}
                             width={100}
                           />
                           <Tooltip
                             contentStyle={{
                               borderRadius: "12px",
-                              border: "1px solid #e2e8f0",
+                              border: "1px solid var(--tooltip-border)",
                               fontSize: "12px",
                               boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
                             }}
@@ -3530,8 +3500,8 @@ Utilization: ${utilizationScore}%`;
                 </div>
 
                 {/* Overdue Tasks List */}
-                <div className="flex flex-col rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-                  <p className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Overdue Tasks</p>
+                <div className="flex flex-col rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm">
+                  <p className="shrink-0 text-xs font-semibold text-slate-500">Overdue tasks</p>
                   {overdueTasks.length === 0 ? (
                     <div className="flex flex-1 flex-col items-center justify-center gap-2 text-slate-400">
                       <CheckCircle2 size={28} />
@@ -3611,7 +3581,7 @@ Utilization: ${utilizationScore}%`;
                     return (
                       <div key={stage.key}>
                         <div className="mb-2 flex items-center justify-between gap-3 rounded-lg px-3 py-2" style={{ backgroundColor: stage.color + "15" }}>
-                          <span className="break-words text-[10px] font-bold uppercase tracking-[0.1em]" style={{ color: stage.color }}>{stage.label}</span>
+                          <span className="break-words text-xs font-bold" style={{ color: stage.color }}>{stage.label}</span>
                           <span className="shrink-0 text-xs font-bold" style={{ color: stage.color }}>{colTasks.length}</span>
                         </div>
                         <div className="space-y-2">
@@ -3620,7 +3590,7 @@ Utilization: ${utilizationScore}%`;
                               key={t.id}
                               type="button"
                               onClick={() => openReportTaskDetails(t)}
-                              className="w-full rounded-xl border border-slate-200 bg-white/90 p-3 text-left shadow-[0_12px_24px_-20px_rgba(15,23,42,0.45)] transition hover:-translate-y-0.5 hover:shadow-[0_18px_30px_-22px_rgba(15,23,42,0.55)]"
+                              className="w-full rounded-xl border border-slate-200 bg-white/90 p-3 text-left shadow-[0_12px_24px_-20px_rgba(15,23,42,0.45)] transition hover:shadow-[0_18px_30px_-22px_rgba(15,23,42,0.55)]"
                               style={{ borderLeftWidth: "4px", borderLeftColor: stage.color }}
                             >
                               <p className="text-sm font-semibold text-slate-900 line-clamp-2">{t.title ?? "Untitled"}</p>
@@ -3686,15 +3656,15 @@ Utilization: ${utilizationScore}%`;
                   </colgroup>
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50/70">
-                      <th className="px-3 py-3 text-left text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">Doc ID</th>
-                      <th className="px-3 py-3 text-left text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">Document Title</th>
-                      <th className="px-3 py-3 text-left text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">Type</th>
-                      <th className="px-3 py-3 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">Lead</th>
-                      <th className="px-3 py-3 text-left text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">Draft</th>
-                      <th className="px-3 py-3 text-left text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">Project Stage</th>
-                      <th className="px-3 py-3 text-left text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">Workflow Progress</th>
-                      <th className="px-3 py-3 text-left text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">Time Left</th>
-                      <th className="px-3 py-3 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">Comments</th>
+                      <th className="px-3 py-3 text-left text-xs font-semibold text-slate-500">Doc ID</th>
+                      <th className="px-3 py-3 text-left text-xs font-semibold text-slate-500">Document title</th>
+                      <th className="px-3 py-3 text-left text-xs font-semibold text-slate-500">Type</th>
+                      <th className="px-3 py-3 text-center text-xs font-semibold text-slate-500">Lead</th>
+                      <th className="px-3 py-3 text-left text-xs font-semibold text-slate-500">Draft</th>
+                      <th className="px-3 py-3 text-left text-xs font-semibold text-slate-500">Project stage</th>
+                      <th className="px-3 py-3 text-left text-xs font-semibold text-slate-500">Workflow progress</th>
+                      <th className="px-3 py-3 text-left text-xs font-semibold text-slate-500">Time left</th>
+                      <th className="px-3 py-3 text-center text-xs font-semibold text-slate-500">Comments</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -3844,14 +3814,13 @@ Utilization: ${utilizationScore}%`;
           {/* Report tab */}
           {activeTab === "ai" && (
             <div className="space-y-5">
-              <div className="overflow-hidden rounded-2xl border border-[#2d1460]/20 bg-white shadow-sm">
-                <div className="bg-[#24124d] px-5 py-4 text-white">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-violet-200">Reporting System V2</p>
-                  <h2 className="mt-1 text-xl font-bold tracking-tight">PMO Report Builder</h2>
+              <div className="overflow-hidden rounded-lg border border-blue-300 bg-white shadow-sm">
+                <div className="bg-slate-100 px-5 py-4 text-white">
+                  <h2 className="text-xl font-bold tracking-tight">PMO Report Builder</h2>
                 </div>
                 <div className="grid gap-4 p-5 xl:grid-cols-[240px_1fr]">
                   <div>
-                    <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Report Type</p>
+                    <p className="mb-2 text-[11px] font-semiboldr text-slate-400">Report type</p>
                     <div className="grid gap-2">
                       {[
                         { id: "user", label: "User Performance" },
@@ -3867,7 +3836,7 @@ Utilization: ${utilizationScore}%`;
                               setTaskSelectionMode("all");
                             }}
                           className={`rounded-lg border px-3 py-2 text-left text-sm font-semibold transition ${aiReportType === type.id
-                              ? "border-[#381a78] bg-[#381a78] text-white"
+                              ? "border-blue-300 bg-blue-500 text-white"
                               : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
                             }`}
                         >
@@ -3878,31 +3847,31 @@ Utilization: ${utilizationScore}%`;
                   </div>
                   <div className="flex flex-wrap items-end gap-3">
                     <div className="min-w-[220px] flex-1">
-                      <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">Project</label>
-                      <select value={aiProjectFilter} onChange={(e) => { setAiProjectFilter(e.target.value); setAiReport(null); setAiReportError(null); }} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:border-[#381a78]">
-                        <option value="all">{aiReportType === "user" ? "Select Project" : "All Projects"}</option>
+                      <label className="mb-1 block text-[11px] font-semiboldr text-slate-400">Project</label>
+                      <select value={aiProjectFilter} onChange={(e) => { setAiProjectFilter(e.target.value); setAiReport(null); setAiReportError(null); }} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:border-blue-300">
+                        <option value="all">{aiReportType === "user" ? "Select project" : "All projects"}</option>
                         {allProjects.map((p) => <option key={p.id} value={p.id}>{p.name ?? "Unknown"}</option>)}
                       </select>
                     </div>
                     {aiReportType === "user" && (
                       <div className="min-w-[220px] flex-1">
-                        <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">User</label>
-                        <select value={aiUserFilter} onChange={(e) => { setAiUserFilter(e.target.value); setAiReport(null); setAiReportError(null); }} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:border-[#381a78]">
-                          <option value="all">Select User</option>
+                        <label className="mb-1 block text-[11px] font-semiboldr text-slate-400">User</label>
+                        <select value={aiUserFilter} onChange={(e) => { setAiUserFilter(e.target.value); setAiReport(null); setAiReportError(null); }} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:border-blue-300">
+                          <option value="all">Select user</option>
                           {filteredAiUsers.map((u) => <option key={u.id} value={u.id}>{u.name ?? u.email ?? "Unknown"}</option>)}
                         </select>
                       </div>
                     )}
                     {aiReportType === "project" && (
                       <div className="shrink-0">
-                        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Audience</p>
+                        <p className="mb-1 text-[11px] font-semiboldr text-slate-400">Audience</p>
                         <div className="inline-flex h-10 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 p-1">
                           {([['internal', 'Team'], ['client', 'Client']] as const).map(([value, label]) => (
                             <button
                               key={value}
                               type="button"
                               onClick={() => { setReportAudience(value); setAiReport(null); setAiReportError(null); setTaskSelectionMode("all"); }}
-                              className={`rounded-md px-3 text-xs font-semibold transition ${reportAudience === value ? "bg-[#381a78] text-white shadow-sm" : "text-slate-600 hover:bg-white"}`}
+                              className={`rounded-md px-3 text-xs font-semibold transition ${reportAudience === value ? "bg-blue-500 text-white shadow-sm" : "text-slate-600 hover:bg-white"}`}
                             >
                               {label}
                             </button>
@@ -3913,24 +3882,24 @@ Utilization: ${utilizationScore}%`;
                     {aiReportType === "project" && reportAudience === "client" && (
                       <div className="grid w-full gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 lg:grid-cols-[220px_220px_1fr]">
                         <div>
-                          <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">Report Scope</label>
+                          <label className="mb-1 block text-[11px] font-semiboldr text-slate-400">Report scope</label>
                           <select
                             value={reportScope}
                             onChange={(e) => { setReportScope(e.target.value as ReportScope); setAiReport(null); setAiReportError(null); }}
-                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:border-[#381a78]"
+                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:border-blue-300"
                           >
                             {REPORT_SCOPE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                           </select>
                         </div>
                         <div>
-                          <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Task Scope</p>
+                          <p className="mb-1 text-[11px] font-semiboldr text-slate-400">Task scope</p>
                           <div className="inline-flex h-10 overflow-hidden rounded-lg border border-slate-200 bg-white p-1">
                             {([["all", "All Tasks"], ["selected", "Selected Tasks"]] as const).map(([value, label]) => (
                               <button
                                 key={value}
                                 type="button"
                                 onClick={() => { setTaskSelectionMode(value); setAiReport(null); setAiReportError(null); }}
-                                className={`rounded-md px-3 text-xs font-semibold transition ${taskSelectionMode === value ? "bg-[#381a78] text-white shadow-sm" : "text-slate-600 hover:bg-slate-50"}`}
+                                className={`rounded-md px-3 text-xs font-semibold transition ${taskSelectionMode === value ? "bg-blue-500 text-white shadow-sm" : "text-slate-600 hover:bg-slate-50"}`}
                               >
                                 {label}
                               </button>
@@ -3950,7 +3919,7 @@ Utilization: ${utilizationScore}%`;
                                     value={selectedTaskSearch}
                                     onChange={(e) => setSelectedTaskSearch(e.target.value)}
                                     placeholder="Search tasks"
-                                    className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:border-[#381a78]"
+                                    className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:border-blue-300"
                                   />
                                   <span className="shrink-0 rounded-lg bg-white px-2 py-2 text-xs font-semibold text-slate-600">
                                     {selectedTaskIds.length} selected
@@ -3969,7 +3938,7 @@ Utilization: ${utilizationScore}%`;
                                           setAiReport(null);
                                           setAiReportError(null);
                                         }}
-                                        className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#381a78] focus:ring-[#381a78]"
+                                        className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-400"
                                       />
                                       <span className="min-w-0">
                                         <span className="block break-words text-xs font-semibold text-slate-800">{task.title ?? "Untitled task"}</span>
@@ -3991,7 +3960,7 @@ Utilization: ${utilizationScore}%`;
                       type="button"
                       onClick={() => void generateAiReport()}
                       disabled={isGeneratingAi}
-                      className="flex h-10 items-center justify-center gap-2 rounded-xl bg-[#2d1460] px-5 text-sm font-medium text-white transition hover:bg-[#381a78] disabled:opacity-50"
+                      className="flex h-10 items-center justify-center gap-2 rounded-xl bg-blue-500 px-5 text-sm font-medium text-white transition hover:bg-blue-300 disabled:opacity-50"
                     >
                       {isGeneratingAi ? <Loader2 size={14} className="animate-spin" /> : <FileText size={14} />}
                       {isGeneratingAi ? "Generating..." : "Generate Report"}
@@ -4000,7 +3969,7 @@ Utilization: ${utilizationScore}%`;
                       type="button"
                       onClick={exportAiReportPdf}
                       disabled={!aiReport}
-                      className="flex h-10 items-center justify-center rounded-xl border border-[#2d1460]/30 bg-white px-5 text-sm font-semibold text-[#2d1460] transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="flex h-10 items-center justify-center rounded-xl border border-blue-300 bg-white px-5 text-sm font-semibold text-blue-600 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       Export PDF
                     </button>

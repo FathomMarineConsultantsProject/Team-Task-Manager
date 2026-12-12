@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAllRows } from "@/lib/fetchAll";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAppData } from "@/components/providers/AppDataProvider";
 import {
@@ -91,7 +92,7 @@ export default function SpreadsheetPage() {
 
     try {
       const [tasksResult, columnsResult] = await Promise.all([
-        supabase
+        fetchAllRows(() => supabase
           .from("tasks")
           .select(
             `
@@ -104,7 +105,8 @@ export default function SpreadsheetPage() {
     assigned_to,
     project_id
   `,
-          ),
+          )
+          .order("id")),
         supabase
           .from("project_board_columns")
           .select("id, project_id, title, sort_order, color_key, stage_type, status_key")
@@ -151,10 +153,10 @@ export default function SpreadsheetPage() {
       let assigneesMap: Record<string, AssignedUser[]> = {};
       if (taskIds.length > 0) {
         try {
-          const { data: assigneesData } = await supabase
+          const { data: assigneesData } = await fetchAllRows(() => supabase
             .from("task_assignees")
             .select("task_id, user:users(id, name, email)")
-            .in("task_id", taskIds);
+            .order("id"));
 
           if (assigneesData) {
             (assigneesData as any[]).forEach((row: any) => {
@@ -286,7 +288,7 @@ export default function SpreadsheetPage() {
   if (showSpinner) {
     return (
       <div className="space-y-4">
-        <h1 className="text-3xl font-semibold tracking-tight text-slate-900">Spreadsheet</h1>
+        <h1 className="text-2xl font-semibold text-slate-900">All tasks</h1>
         <div className="h-10 w-56 animate-pulse rounded-xl bg-slate-100" />
       </div>
     );
@@ -294,7 +296,7 @@ export default function SpreadsheetPage() {
 
   if (!authUser || !currentUser) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
+      <div className="rounded-lg border border-slate-200 bg-white p-6 text-sm text-slate-600">
         Please sign in to view the spreadsheet.
       </div>
     );
@@ -303,7 +305,7 @@ export default function SpreadsheetPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight text-slate-900">Spreadsheet</h1>
+        <h1 className="text-2xl font-semibold text-slate-900">All tasks</h1>
         <p className="mt-1 text-sm text-slate-500">
           {isAdminUser ? "All tasks in your workspace projects." : "Tasks assigned to you."}
         </p>
@@ -372,11 +374,11 @@ export default function SpreadsheetPage() {
             <tr className="text-left text-xs text-gray-500 uppercase">
               <th className="px-4 py-2">Key</th>
               <th className="px-4 py-2">Summary</th>
-              <th className="px-4 py-2">Project Stage</th>
-              <th className="px-4 py-2">Workflow Status</th>
+              <th className="px-4 py-2">Project stage</th>
+              <th className="px-4 py-2">Workflow status</th>
               <th className="px-4 py-2">Assignee</th>
-              <th className="px-4 py-2">Start Date</th>
-              <th className="px-4 py-2">Due Date</th>
+              <th className="px-4 py-2">Start date</th>
+              <th className="px-4 py-2">Due date</th>
               <th className="px-4 py-2">Actions</th>
             </tr>
           </thead>

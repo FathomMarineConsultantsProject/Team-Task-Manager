@@ -262,9 +262,9 @@ export default function TaskLinks({
     <section className={showHeader ? "space-y-3" : "min-w-0 space-y-3"}>
       {showHeader && (
         <div className="flex items-center justify-between">
-          <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-400">
             <LinkIcon size={12} />
-            Links / References
+            Links / references
             {links.length > 0 && (
               <span className="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">
                 {links.length}
@@ -280,23 +280,23 @@ export default function TaskLinks({
             value={url}
             onChange={(event) => setUrl(event.target.value)}
             placeholder="https://example.com"
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-[#381a78]"
+            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-blue-300"
             disabled={isSaving}
           />
           <input
             value={label}
             onChange={(event) => setLabel(event.target.value)}
             placeholder="Optional label"
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-[#381a78]"
+            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-blue-300"
             disabled={isSaving}
           />
           <div className="flex justify-end">
             <button
               type="submit"
               disabled={isSaving || !url.trim()}
-              className="rounded-lg bg-[#2d1460] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#381a78] disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-lg bg-blue-500 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-300 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Add Link
+              Add link
             </button>
           </div>
         </form>
@@ -328,14 +328,14 @@ export default function TaskLinks({
                     <input
                       value={editingUrl}
                       onChange={(event) => setEditingUrl(event.target.value)}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-[#381a78]"
+                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-300"
                       disabled={isSaving}
                     />
                     <input
                       value={editingLabel}
                       onChange={(event) => setEditingLabel(event.target.value)}
                       placeholder="Optional label"
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-[#381a78]"
+                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-300"
                       disabled={isSaving}
                     />
                     <div className="flex justify-end gap-2">
@@ -346,7 +346,7 @@ export default function TaskLinks({
                         type="button"
                         onClick={() => void saveEdit(link.id)}
                         disabled={isSaving || !editingUrl.trim()}
-                        className="rounded-md bg-[#2d1460] px-2 py-1 text-xs font-semibold text-white disabled:opacity-50"
+                        className="rounded-md bg-blue-500 px-2 py-1 text-xs font-semibold text-white disabled:opacity-50"
                       >
                         Save
                       </button>

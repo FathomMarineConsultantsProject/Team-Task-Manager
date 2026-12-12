@@ -313,7 +313,7 @@ export default function TaskAttachments({
         const response = await fetch(data.signedUrl);
         if (!response.ok) {
           console.error("[Attachment Download] Fetch failed:", response.status, response.statusText);
-          setError("Download failed — file may have been removed.");
+          setError("Download failed. The file may have been removed.");
           return;
         }
 
@@ -410,7 +410,7 @@ export default function TaskAttachments({
     <div className="space-y-3">
       {/* Section header */}
       <div className="flex items-center justify-between">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400 flex items-center gap-1.5">
+        <p className="text-xs font-semibold text-slate-400 flex items-center gap-1.5">
           <Paperclip size={12} />
           Attachments
           {attachments.length > 0 && (
@@ -443,7 +443,7 @@ export default function TaskAttachments({
               <>
                 <Upload size={16} className="text-slate-400" />
                 <span className="text-xs text-slate-500">Click to upload file</span>
-                <span className="text-[10px] text-slate-400">— Max 25 MB</span>
+                <span className="text-[10px] text-slate-400">Max 25 MB</span>
               </>
             )}
           </button>

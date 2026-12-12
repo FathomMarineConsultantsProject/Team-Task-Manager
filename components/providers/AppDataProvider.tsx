@@ -1,9 +1,11 @@
 "use client";
 
+import { applyTheme, asTheme } from "@/lib/theme";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabaseClient";
+import { rememberPostLoginPath } from "@/lib/postLoginPath";
 
 type WorkspaceUser = {
   id: string;
@@ -33,6 +35,7 @@ type AppDataContextValue = {
   isAuthLoading: boolean;
   projects: ProjectSummary[];
   isProjectsLoading: boolean;
+  hasLoadedProjects: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshProjects: () => Promise<void>;
@@ -50,6 +53,7 @@ type ProjectRecord = {
   owner_id: string | null;
   is_active?: boolean;
   is_completed?: boolean;
+  project_members?: { count: number }[] | null;
   owner?: {
     id: string;
     name: string | null;
@@ -66,6 +70,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [isProjectsLoading, setIsProjectsLoading] = useState(false);
+  const [hasLoadedProjects, setHasLoadedProjects] = useState(false);
   const profileRef = useRef<WorkspaceUser | null>(null);
   profileRef.current = profile;
 
@@ -145,6 +150,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       } else {
         setAuthUser(null);
         setProfile(null);
+        rememberPostLoginPath();
         router.replace("/login");
       }
     } finally {
@@ -176,7 +182,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             owner_id,
             is_active,
             is_completed,
-            owner:users!projects_owner_id_fkey ( id, name, email )
+            owner:users!projects_owner_id_fkey ( id, name, email ),
+            project_members ( count )
           `,
         )
         .order("name");
@@ -225,43 +232,20 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         throw new Error(error.message ?? "Project fetch error");
       }
 
-      const normalized = await Promise.all(
-        (data as unknown as ProjectRecord[] | null | undefined)?.map(async (project) => {
-          let memberCount = 1;
-
-          try {
-            await logSupabaseRequest({
-              operation: "project_members.count",
-              project_id: project.id,
-            });
-            const { count, error: countError } = await supabase
-              .from("project_members")
-              .select("*", { count: "exact", head: true })
-              .eq("project_id", project.id);
-
-            if (countError) {
-              logSupabaseError(countError);
-              throw countError;
-            }
-
-            if (typeof count === "number" && count > 0) {
-              memberCount = count;
-            }
-          } catch (countError) {
-            logSupabaseError(countError);
-          }
-
-          return {
+      // Member counts come back with the projects. Asking once per project flooded
+      // the server's small connection pool and stalled every other request.
+      const normalized = ((data as unknown as ProjectRecord[] | null) ?? []).map(
+        (project) =>
+          ({
             id: project.id,
             name: project.name,
             description: project.description,
             ownerId: project.owner_id ?? "",
             ownerName: project.owner?.name ?? project.owner?.email ?? project.owner_id ?? "Creator",
-            memberCount,
-            is_active: (project as any).is_active !== false,
-            is_completed: (project as any).is_completed === true,
-          } satisfies ProjectSummary;
-        }) ?? [],
+            memberCount: project.project_members?.[0]?.count || 1,
+            is_active: project.is_active !== false,
+            is_completed: project.is_completed === true,
+          }) satisfies ProjectSummary,
       );
 
       setProjects(normalized);
@@ -270,6 +254,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setProjects([]);
     } finally {
       setIsProjectsLoading(false);
+      setHasLoadedProjects(true);
     }
   }, [supabase]);
 
@@ -412,20 +397,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       console.log("Auth event:", event, "Session user:", session?.user?.email ?? "none");
       if (session?.user) {
         setAuthUser(session.user);
-        // Temporarily disable profile sync during auth change events to avoid duplicate writes.
-        // void syncUserProfile(session.user)
-        //   .then((synced) => {
-        //     setProfile(synced);
-        //     void refreshProjects();
-        //   })
-        //   .catch((error) => {
-        //     console.error("Profile sync error during auth state change", error);
-        //   });
-        void refreshProjectsRef.current?.();
       } else {
         setAuthUser(null);
         setProfile(null);
         setProjects([]);
+        applyTheme("dark"); // the next person on this browser starts from the default
+        rememberPostLoginPath();
         routerRef.current?.push("/login");
       }
     });
@@ -434,6 +411,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       subscription.subscription.unsubscribe();
     };
   }, []);
+
+  // The choice is saved on the account, so it follows the person between devices.
+  const savedTheme = authUser ? asTheme(authUser.user_metadata?.theme) : null;
+  useEffect(() => {
+    if (savedTheme) applyTheme(savedTheme);
+  }, [savedTheme]);
 
   const profileId = profile?.id ?? null;
 
@@ -454,6 +437,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       isAuthLoading,
       projects,
       isProjectsLoading,
+      hasLoadedProjects,
       login,
       logout,
       refreshProjects,
@@ -467,6 +451,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       deleteProject,
       isAuthLoading,
       isProjectsLoading,
+      hasLoadedProjects,
       login,
       logout,
       profile,

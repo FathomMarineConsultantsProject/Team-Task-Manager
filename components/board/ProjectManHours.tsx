@@ -46,11 +46,10 @@ export default function ProjectManHours({ asOf, taskSummaries, projectTotals, lo
   });
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5" aria-labelledby="project-man-hours-heading">
+    <section className="rounded-lg border border-slate-200 bg-white p-4 sm:p-5" aria-labelledby="project-man-hours-heading">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 id="project-man-hours-heading" className="text-lg font-semibold text-slate-950">Man-Hours</h2>
-          <p className="mt-1 text-sm text-slate-500">Track active and completed effort by task and assignee.</p>
+          <h2 id="project-man-hours-heading" className="text-lg font-semibold text-slate-950">Man-hours</h2>
         </div>
         {asOf ? <p className="text-xs text-slate-400">Updated {new Date(asOf).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p> : null}
       </div>
@@ -82,8 +81,8 @@ export default function ProjectManHours({ asOf, taskSummaries, projectTotals, lo
             <div className="mt-4 rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">No man-hour data available yet.</div>
           ) : (
             <div className="mt-4 overflow-hidden rounded-xl border border-slate-200">
-              <div className="sticky top-0 z-10 hidden grid-cols-[minmax(180px,2fr)_120px_130px_140px_minmax(220px,2fr)] gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500 md:grid">
-                <span>Task</span><span>Stage</span><span>Active Duration</span><span>Total Man-Hours</span><span>Assignee Effort</span>
+              <div className="sticky top-0 z-10 hidden grid-cols-[minmax(180px,2fr)_120px_130px_140px_minmax(220px,2fr)] gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-500 md:grid">
+                <span>Task</span><span>Stage</span><span>Active duration</span><span>Total man-hours</span><span>Assignee effort</span>
               </div>
               <div className="divide-y divide-slate-100 md:max-h-[560px] md:overflow-y-auto">
                 {sortedTasks.map((task) => {
@@ -106,10 +105,10 @@ export default function ProjectManHours({ asOf, taskSummaries, projectTotals, lo
                         <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${stageBadgeClass}`}>{stageLabel}</span>
                         <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600">{state}</span>
                       </div>
-                      <div className="mt-2 md:mt-0"><p className="text-[10px] font-medium uppercase text-slate-400 md:hidden">Active Duration</p><p className="text-sm font-medium text-slate-800">{tracked ? formatDuration(task.liveActiveDurationSeconds) : "Not tracked"}</p></div>
-                      <div className="mt-2 md:mt-0"><p className="text-[10px] font-medium uppercase text-slate-400 md:hidden">Total Man-Hours</p><p className="text-sm font-semibold text-slate-900">{tracked ? formatDuration(task.liveTotalManHoursSeconds) : "Not tracked"}</p></div>
+                      <div className="mt-2 md:mt-0"><p className="text-[10px] font-medium uppercase text-slate-400 md:hidden">Active duration</p><p className="text-sm font-medium text-slate-800">{tracked ? formatDuration(task.liveActiveDurationSeconds) : "Not tracked"}</p></div>
+                      <div className="mt-2 md:mt-0"><p className="text-[10px] font-medium uppercase text-slate-400 md:hidden">Total man-hours</p><p className="text-sm font-semibold text-slate-900">{tracked ? formatDuration(task.liveTotalManHoursSeconds) : "Not tracked"}</p></div>
                       <div className="mt-2 min-w-0 text-sm text-slate-600 md:mt-0">
-                        <p className="text-[10px] font-medium uppercase text-slate-400 md:hidden">Assignee Effort</p>
+                        <p className="text-[10px] font-medium uppercase text-slate-400 md:hidden">Assignee effort</p>
                         {tracked && task.assignees.length > 0
                           ? task.assignees.map((assignee) => `${assignee.name} ${formatDuration(assignee.liveManHoursSeconds)}`).join(" - ")
                           : tracked ? "No tracked assignee effort" : "Not tracked"}

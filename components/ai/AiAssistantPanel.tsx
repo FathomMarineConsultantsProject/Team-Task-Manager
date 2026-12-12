@@ -502,7 +502,7 @@ export default function AiAssistantPanel({
           {
             id: `success-${Date.now()}`,
             role: "assistant",
-            content: `✅ Task "${d.title}" created in **${statusLabel}**!${assigneeName ? ` Assigned to ${assigneeName}.` : ""}${d.end_date ? ` Due: ${d.end_date}.` : ""}${description ? " Description added." : ""}`,
+            content: `Task "${d.title}" created in **${statusLabel}**!${assigneeName ? ` Assigned to ${assigneeName}.` : ""}${d.end_date ? ` Due: ${d.end_date}.` : ""}${description ? " Description added." : ""}`,
           },
         ]);
         setPendingAction(null);
@@ -552,7 +552,7 @@ export default function AiAssistantPanel({
           {
             id: `success-${Date.now()}`,
             role: "assistant",
-            content: `✅ Comment added to "${taskName ?? "task"}"!`,
+            content: `Comment added to "${taskName ?? "task"}"!`,
           },
         ]);
         setPendingAction(null);
@@ -600,7 +600,7 @@ export default function AiAssistantPanel({
           {
             id: `success-${Date.now()}`,
             role: "assistant",
-            content: "✅ Task description updated.",
+            content: "Task description updated.",
           },
         ]);
         setPendingAction(null);
@@ -638,13 +638,10 @@ export default function AiAssistantPanel({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed right-0 top-0 z-[9998] flex h-screen w-[420px] flex-col border-l border-slate-200 bg-white shadow-2xl">
+    <div className="fixed right-0 top-0 z-[9998] flex h-screen w-[420px] flex-col border-l border-slate-200 bg-white shadow-lg">
       {/* Header */}
       <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white shadow-md">
-            <Sparkles size={16} />
-          </div>
           <div>
             <h3 className="text-sm font-semibold text-slate-900">AI Assistant</h3>
             <p className="text-[11px] text-slate-400">
@@ -673,7 +670,7 @@ export default function AiAssistantPanel({
               </div>
             )}
             <div
-              className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+              className={`max-w-[85%] rounded-lg px-4 py-3 text-sm leading-relaxed ${
                 msg.role === "user"
                   ? "bg-slate-900 text-white"
                   : msg.isError
@@ -691,8 +688,8 @@ export default function AiAssistantPanel({
               {/* Task preview card */}
               {msg.action === "create_task" && msg.data && (
                 <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3 text-slate-900">
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
-                    Task Preview
+                  <p className="text-xs font-semibold text-slate-400">
+                    Task preview
                   </p>
                   <p className="mt-1 font-semibold">{String(msg.data.title ?? "")}</p>
                   {Boolean(msg.data.description) && (
@@ -726,8 +723,8 @@ export default function AiAssistantPanel({
               {/* Comment preview card */}
               {msg.action === "add_comment" && msg.data && (
                 <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3 text-slate-900">
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
-                    Comment Preview
+                  <p className="text-xs font-semibold text-slate-400">
+                    Comment preview
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
                     On: {stripUuidText(String(msg.data.task_name ?? ""))}
@@ -738,8 +735,8 @@ export default function AiAssistantPanel({
 
               {msg.action === "update_description" && msg.data && (
                 <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3 text-slate-900">
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
-                    Description Update
+                  <p className="text-xs font-semibold text-slate-400">
+                    Description update
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
                     Task: {stripUuidText(String(msg.data.task_name ?? "Selected task"))}
@@ -781,7 +778,7 @@ export default function AiAssistantPanel({
             <div className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-900 text-white">
               <Bot size={13} />
             </div>
-            <div className="rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3">
+            <div className="rounded-lg border border-slate-100 bg-slate-50 px-4 py-3">
               <div className="flex items-center gap-2 text-sm text-slate-500">
                 <Loader2 size={14} className="animate-spin" />
                 Thinking...

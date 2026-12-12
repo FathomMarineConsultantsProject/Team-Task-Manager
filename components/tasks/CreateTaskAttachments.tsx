@@ -163,7 +163,7 @@ export default function CreateTaskAttachments({
       {/* Section header */}
       <div className="flex items-center gap-1.5">
         <Paperclip size={12} className="text-slate-400" />
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-600">
+        <p className="text-xs font-semibold text-slate-600">
           Attachments
         </p>
         {pendingFiles.length > 0 && (
@@ -218,8 +218,8 @@ export default function CreateTaskAttachments({
         }`}
       >
         <Plus size={14} className="text-slate-400" />
-        <span className="text-xs text-slate-500">Add Files</span>
-        <span className="text-[10px] text-slate-400">— Max 25 MB per file</span>
+        <span className="text-xs text-slate-500">Add files</span>
+        <span className="text-[10px] text-slate-400">Max 25 MB per file</span>
       </button>
       <input
         ref={fileInputRef}

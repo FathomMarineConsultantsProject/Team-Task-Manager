@@ -71,7 +71,7 @@ export default function BacklogTaskRow({ task, onDelete, canDelete }: { task: Ta
       <div className="ml-4 flex items-center gap-3 text-sm text-slate-600">
         <span
           className={[
-            "inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em]",
+            "inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold",
             styles.badge,
           ].join(" ")}
         >

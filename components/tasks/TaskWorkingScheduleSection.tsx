@@ -120,10 +120,10 @@ export default function TaskWorkingScheduleSection({
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
       <button type="button" onClick={() => setOpen((value) => !value)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50" aria-expanded={open}>
         <span>
-          <span className="block text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-400">Working Schedule</span>
-          <span className="mt-0.5 block text-xs text-slate-500">Manage the dates and daily hours used for task man-hour tracking.</span>
+          <span className="block text-[11px] font-semibold text-slate-400">Working schedule</span>
+          <span className="mt-0.5 block text-xs text-slate-500">Used for man-hour tracking.</span>
           <span className="mt-0.5 block text-xs text-slate-500">
-            {loading ? "Loading…" : schedule?.scheduleState === "legacy" ? "Schedule not configured" : `${schedule?.selectedDateCount ?? 0} working dates · Today: ${schedule?.todayIsSelected ? "Working day" : "Off day"} · Next: ${schedule?.nextSelectedDate ?? "None"} · ${schedule ? `${displayTime(schedule.normalWorkdayStart)}–${displayTime(schedule.normalWorkdayEnd)}` : ""}`}
+            {loading ? "Loading…" : schedule?.scheduleState === "legacy" ? "Schedule not configured" : `${schedule?.selectedDateCount ?? 0} working dates · Today: ${schedule?.todayIsSelected ? "Working day" : "Off day"}`}
           </span>
           {schedule?.currentExtension ? <span className="mt-1 inline-flex rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700">Extended until {displayTime(schedule.currentExtension.extendedUntilLocalTime)}</span> : null}
         </span>
@@ -137,7 +137,6 @@ export default function TaskWorkingScheduleSection({
                 <p><span className="font-semibold">Today:</span> {schedule.todayIsSelected ? "Selected" : "Off day"} ({schedule.todayLocalDate})</p>
                 <p><span className="font-semibold">Next:</span> {schedule.nextSelectedDate ?? "None"}</p>
                 <p><span className="font-semibold">Normal hours:</span> {displayTime(schedule.normalWorkdayStart)}–{displayTime(schedule.normalWorkdayEnd)}</p>
-                <p><span className="font-semibold">Normal end:</span> {displayTime(schedule.normalWorkdayEnd)}</p>
                 <p><span className="font-semibold">Timezone:</span> {schedule.timeZone}</p>
                 {schedule.currentExtension ? <p><span className="font-semibold">Extended until:</span> {displayTime(schedule.currentExtension.extendedUntilLocalTime)}</p> : null}
               </div>

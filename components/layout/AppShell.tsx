@@ -7,6 +7,7 @@ import Sidebar from "@/components/sidebar/Sidebar";
 import Topbar from "@/components/topbar/Topbar";
 import AiAssistantPanel from "@/components/ai/AiAssistantPanel";
 import { useAppData } from "@/components/providers/AppDataProvider";
+import { postLoginPath, rememberPostLoginPath } from "@/lib/postLoginPath";
 import { TopbarContentProvider } from "@/components/layout/TopbarContentContext";
 
 const LOGIN_ROUTE = "/login";
@@ -16,10 +17,28 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { profile, supabase, isAuthLoading } = useAppData();
   const isLoginRoute = pathname === LOGIN_ROUTE;
+  // Shown on their own, without the sidebar and top bar.
+  const isBareRoute = isLoginRoute || pathname.startsWith("/oauth/");
   const routerRef = useRef(router);
   routerRef.current = router;
   const isLoggedIn = Boolean(profile?.id);
   const [isAiOpen, setIsAiOpen] = useState(false);
+  const [isNavOpen, setIsNavOpen] = useState(false);
+  const [isSlowLoad, setIsSlowLoad] = useState(false);
+
+  // The session check can hang if the server is unreachable. Say so instead of spinning forever.
+  useEffect(() => {
+    if (!isAuthLoading) {
+      setIsSlowLoad(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setIsSlowLoad(true), 12000);
+    return () => window.clearTimeout(timer);
+  }, [isAuthLoading]);
+
+  useEffect(() => {
+    setIsNavOpen(false);
+  }, [pathname]);
   const [topbarLeadingContent, setTopbarLeadingContent] = useState<React.ReactNode>(null);
 
   // Extract project ID from URL if on a project board
@@ -145,21 +164,38 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     }
 
     if (!isLoggedIn && !isLoginRoute) {
+      rememberPostLoginPath();
       routerRef.current?.replace(LOGIN_ROUTE);
     } else if (isLoggedIn && isLoginRoute) {
-      routerRef.current?.replace("/dashboard");
+      routerRef.current?.replace(postLoginPath());
     }
   }, [isAuthLoading, isLoggedIn, isLoginRoute]);
 
   if (isAuthLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <p className="text-sm font-medium text-slate-500">Loading workspace…</p>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-slate-50 px-6 text-center">
+        {isSlowLoad ? (
+          <div role="alert" className="max-w-sm space-y-3">
+            <p className="text-base font-semibold text-slate-900">Can&apos;t reach the server</p>
+            <p className="text-sm text-slate-600">
+              Check your connection and try again. If it keeps happening, tell your administrator.
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="min-h-10 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-800"
+            >
+              Try again
+            </button>
+          </div>
+        ) : (
+          <p role="status" className="text-sm font-medium text-slate-500">Loading workspace…</p>
+        )}
       </div>
     );
   }
 
-  if (isLoginRoute) {
+  if (isLoginRoute || (isBareRoute && profile)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
         {children}
@@ -177,11 +213,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen overflow-hidden bg-white text-slate-900">
-      <Sidebar />
-      <div className={`ml-[260px] flex h-screen flex-col overflow-hidden bg-white transition-all ${isAiOpen ? "mr-[420px]" : ""}`}>
-        <Topbar leadingContent={topbarLeadingContent} />
+      <Sidebar isOpen={isNavOpen} onNavigate={() => setIsNavOpen(false)} />
+      {isNavOpen && (
+        <button
+          type="button"
+          aria-label="Close menu"
+          onClick={() => setIsNavOpen(false)}
+          className="fixed inset-0 z-30 bg-black/60 lg:hidden"
+        />
+      )}
+      <div className={`flex h-screen min-w-0 flex-col overflow-hidden bg-white lg:ml-[236px] ${isAiOpen ? "xl:mr-[420px]" : ""}`}>
+        <Topbar leadingContent={topbarLeadingContent} isNavOpen={isNavOpen} onMenuClick={() => setIsNavOpen((open) => !open)} />
         <TopbarContentProvider leadingContent={topbarLeadingContent} setLeadingContent={setTopbarLeadingContent}>
-          <main className="flex-1 overflow-y-auto bg-white p-8">{children}</main>
+          <main className="flex-1 overflow-y-auto bg-slate-50 p-4 sm:p-6 lg:p-8">{children}</main>
         </TopbarContentProvider>
       </div>
 
@@ -210,7 +254,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <button
           type="button"
           onClick={() => setIsAiOpen(true)}
-          className="fixed bottom-6 right-6 z-[9990] flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900 text-white shadow-xl transition-all hover:scale-105 hover:bg-slate-800 hover:shadow-2xl active:scale-95"
+          className="fixed bottom-6 right-6 z-[9990] flex h-12 w-12 items-center justify-center rounded-full bg-slate-900 text-white shadow-lg transition hover:bg-slate-800 active:scale-95"
           aria-label="Open AI Assistant"
         >
           <Sparkles size={22} />

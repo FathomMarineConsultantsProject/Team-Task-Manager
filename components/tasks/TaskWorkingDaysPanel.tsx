@@ -30,9 +30,9 @@ export default function TaskWorkingDaysPanel({
   className = "",
 }: Props) {
   return (
-    <section className={`overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl ${className}`} aria-label="Working Days">
+    <section className={`overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl ${className}`} aria-label="Working days">
       <div className="p-3.5">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Working Days</p>
+        <p className="text-xs font-semibold text-slate-500">Working days</p>
         <p className="mt-0.5 text-[11px] text-slate-500">Selected dates used for man-hour tracking.</p>
 
         {loading || (!schedule && !error) ? (
@@ -77,9 +77,9 @@ export default function TaskWorkingDaysPanel({
               <p><span className="font-semibold text-slate-800">{schedule.extensions.length}</span> extended days</p>
             </div>
             <div className="mt-2 flex flex-wrap gap-x-2.5 gap-y-1 border-t border-slate-100 pt-2 text-[10px] text-slate-600" aria-label="Calendar legend">
-              <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded bg-blue-600" />Blue — Working</span>
-              <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded bg-amber-300" />Yellow — Extended</span>
-              <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded border border-slate-300 bg-white" />White — Off</span>
+              <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded bg-blue-600" />Working</span>
+              <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded bg-orange-500" />Extended</span>
+              <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded border border-slate-300 bg-white" />Off</span>
             </div>
           </>
         ) : null}
@@ -87,7 +87,7 @@ export default function TaskWorkingDaysPanel({
         {schedule && canManage ? (
           <div className="mt-2.5 border-t border-slate-100 pt-2.5">
             <button type="button" onClick={onEdit} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-              Edit Working Dates
+              Edit working dates
             </button>
           </div>
         ) : null}

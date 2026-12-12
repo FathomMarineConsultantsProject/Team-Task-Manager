@@ -270,11 +270,8 @@ export default function TaskDependencies({
       {showHeader && (
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-400">
-              Key Dependencies / Pending Inputs
-            </p>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Track client inputs, approvals, or blockers needed for this task.
+            <p className="text-[11px] font-semibold text-slate-400">
+              Key dependencies / pending inputs
             </p>
           </div>
           {items.length > 0 && (
@@ -297,7 +294,7 @@ export default function TaskDependencies({
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             placeholder="Add dependency or pending input..."
-            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-[#381a78]"
+            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-blue-300"
             disabled={isSaving}
           />
           <textarea
@@ -305,16 +302,16 @@ export default function TaskDependencies({
             onChange={(event) => setDetails(event.target.value)}
             placeholder="Optional details"
             rows={2}
-            className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-[#381a78]"
+            className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-blue-300"
             disabled={isSaving}
           />
           <label className="block">
-            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">Due date / target date</span>
+            <span className="mb-1 block text-[11px] font-semibold text-slate-400">Due date / target date</span>
             <input
               type="date"
               value={dueAt}
               onChange={(event) => setDueAt(event.target.value)}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-[#381a78]"
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-blue-300"
               disabled={isSaving}
             />
           </label>
@@ -322,7 +319,7 @@ export default function TaskDependencies({
             <button
               type="submit"
               disabled={isSaving || !title.trim()}
-              className="rounded-lg bg-[#2d1460] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#381a78] disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-lg bg-blue-500 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-300 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Add
             </button>
@@ -367,23 +364,23 @@ export default function TaskDependencies({
                     <input
                       value={editingTitle}
                       onChange={(event) => setEditingTitle(event.target.value)}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-[#381a78]"
+                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-300"
                       disabled={isSaving}
                     />
                     <textarea
                       value={editingDetails}
                       onChange={(event) => setEditingDetails(event.target.value)}
                       rows={2}
-                      className="w-full resize-none rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-[#381a78]"
+                      className="w-full resize-none rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-300"
                       disabled={isSaving}
                     />
                     <label className="block">
-                      <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">Due date / target date</span>
+                      <span className="mb-1 block text-[11px] font-semibold text-slate-400">Due date / target date</span>
                       <input
                         type="date"
                         value={editingDueAt}
                         onChange={(event) => setEditingDueAt(event.target.value)}
-                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-[#381a78]"
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-300"
                         disabled={isSaving}
                       />
                     </label>
@@ -395,7 +392,7 @@ export default function TaskDependencies({
                         type="button"
                         onClick={() => void saveEdit(item.id)}
                         disabled={isSaving || !editingTitle.trim()}
-                        className="rounded-md bg-[#2d1460] px-2 py-1 text-xs font-semibold text-white disabled:opacity-50"
+                        className="rounded-md bg-blue-500 px-2 py-1 text-xs font-semibold text-white disabled:opacity-50"
                       >
                         Save
                       </button>

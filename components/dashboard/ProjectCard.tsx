@@ -2,7 +2,8 @@
 
 import { KeyboardEvent, MouseEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, FileDown, Loader2, Trash2, Users, Pencil } from "lucide-react";
+import { YARD_COLORS } from "@/components/overview/yardModel";
+import { FileDown, Loader2, Trash2, Users, Pencil } from "lucide-react";
 
 interface ProjectCardProps {
   projectId: string;
@@ -16,6 +17,7 @@ interface ProjectCardProps {
   onEdit?: (projectId: string) => void;
   onExport?: (projectId: string) => Promise<void> | void;
   isExporting?: boolean;
+  counts?: { done: number; open: number; overdue: number };
 }
 
 export default function ProjectCard({
@@ -30,11 +32,14 @@ export default function ProjectCard({
   onEdit,
   onExport,
   isExporting = false,
+  counts,
 }: ProjectCardProps) {
   const router = useRouter();
   const canDelete = Boolean(onDelete && currentUserId && (ownerId === currentUserId || isSuperAdmin));
   const canEdit = Boolean(onEdit && currentUserId && (ownerId === currentUserId || isSuperAdmin));
   const canExport = Boolean(onExport);
+
+  const total = counts ? counts.done + counts.open + counts.overdue : 0;
 
   const handleNavigate = () => {
     router.push(`/dashboard/projects/${projectId}`);
@@ -50,11 +55,6 @@ export default function ProjectCard({
   const handleDeleteClick = async (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
     if (!canDelete || !onDelete) {
-      return;
-    }
-
-    const confirmed = window.confirm("Are you sure you want to delete this project?");
-    if (!confirmed) {
       return;
     }
 
@@ -94,62 +94,49 @@ export default function ProjectCard({
       tabIndex={0}
       onClick={handleNavigate}
       onKeyDown={handleCardKeyDown}
-      className="group flex w-full flex-col rounded-3xl border border-slate-200 bg-white/80 p-6 text-left shadow-sm transition hover:-translate-y-1 hover:border-slate-300 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+      className="group flex w-full cursor-pointer flex-col rounded-xl border border-slate-200 bg-white p-5 text-left transition duration-200 hover:-translate-y-1 hover:border-blue-300 hover:shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 motion-reduce:transform-none"
     >
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.25em] text-slate-400">Project</p>
-          <h3 className="mt-2 text-xl font-semibold tracking-[-0.01em] text-slate-900">{projectName}</h3>
+      <h3 className="min-w-0 text-lg font-bold leading-snug text-slate-900">{projectName}</h3>
+      <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-500">
+        <span>{ownerName ?? "Unknown"}</span>
+        <span className="flex items-center gap-1.5">
+          <Users size={14} aria-hidden="true" />
+          {memberCount} {memberCount === 1 ? "member" : "members"}
+        </span>
+      </p>
+
+      <div className="mt-5">
+        <div aria-hidden="true" className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-slate-100">
+          {counts && total > 0 && (
+            <>
+              <span style={{ width: `${(counts.done / total) * 100}%`, background: YARD_COLORS.done }} />
+              <span style={{ width: `${(counts.open / total) * 100}%`, background: YARD_COLORS.open }} />
+              <span style={{ width: `${(counts.overdue / total) * 100}%`, background: YARD_COLORS.overdue }} />
+            </>
+          )}
         </div>
-        <div className="flex items-center gap-2">
-          {canExport ? (
-            <button
-              type="button"
-              aria-label="Export Tasks"
-              title="Export Tasks"
-              onClick={handleExportClick}
-              disabled={isExporting}
-              className="rounded-full border border-emerald-100 bg-emerald-50 p-2 text-emerald-600 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isExporting ? <Loader2 size={16} className="animate-spin" /> : <FileDown size={16} />}
-            </button>
-          ) : null}
-          {canEdit ? (
-            <button
-              type="button"
-              aria-label="Edit project"
-              onClick={handleEditClick}
-              className="rounded-full border border-blue-100 bg-blue-50 p-2 text-blue-500 transition hover:bg-blue-100"
-            >
-              <Pencil size={16} />
-            </button>
-          ) : null}
-          {canDelete ? (
-            <button
-              type="button"
-              aria-label="Delete project"
-              onClick={handleDeleteClick}
-              className="rounded-full border border-red-100 bg-red-50 p-2 text-red-500 transition hover:bg-red-100"
-            >
-              <Trash2 size={16} />
-            </button>
-          ) : null}
-          <div className="rounded-2xl bg-slate-900/5 p-3 text-slate-600">
-            <ArrowRight size={18} className="transition group-hover:translate-x-1" />
-          </div>
-        </div>
-      </div>
-      <div className="mt-6 space-y-3 text-sm text-slate-600">
-        <p>
-          <span className="font-semibold text-slate-900">Owner:</span> {ownerName ?? "Unknown"}
-        </p>
-        <p className="flex items-center gap-2">
-          <Users size={16} className="text-slate-400" />
-          <span className="font-semibold text-slate-900">{memberCount}</span> members
+        <p className="mt-2 flex justify-between gap-3 text-xs tabular-nums text-slate-600">
+          <span>{!counts ? "\u00a0" : total ? `${counts.done} of ${total} done` : "No tasks yet"}</span>
+          {counts && counts.overdue > 0 && <span className="font-semibold text-red-600">{counts.overdue} late</span>}
         </p>
       </div>
-      <div className="mt-6 text-[11px] font-semibold uppercase tracking-[0.35em] text-emerald-600">
-        Open Board
+
+      <div className="mt-4 flex justify-end gap-1 border-t border-slate-100 pt-3">
+        {canExport ? (
+          <button type="button" aria-label="Export tasks" title="Export tasks" onClick={handleExportClick} disabled={isExporting} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60">
+            {isExporting ? <Loader2 size={16} className="animate-spin" /> : <FileDown size={16} />}
+          </button>
+        ) : null}
+        {canEdit ? (
+          <button type="button" aria-label="Edit project" title="Edit project" onClick={handleEditClick} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900">
+            <Pencil size={16} />
+          </button>
+        ) : null}
+        {canDelete ? (
+          <button type="button" aria-label="Delete project" title="Delete project" onClick={handleDeleteClick} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600">
+            <Trash2 size={16} />
+          </button>
+        ) : null}
       </div>
     </div>
   );

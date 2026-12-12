@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { DragEvent } from "react";
-import { Clock, MessageSquare, MoreHorizontal } from "lucide-react";
+import { Check, Clock, MessageSquare, MoreHorizontal } from "lucide-react";
 import type { ColumnId, Task } from "./types";
 import Avatar from "@/components/ui/Avatar";
 import { workingDaysUntil } from "@/lib/workingDays";
@@ -25,6 +25,7 @@ interface TaskCardProps extends Task {
   onDeleteTask: (taskId: string, column: ColumnId) => Promise<void> | void;
   onEditTask?: (taskId: string, target?: "task" | "working-dates") => void;
   onClaimTask?: (taskId: string) => Promise<void> | void;
+  onCompleteTask?: (taskId: string, column: ColumnId) => void;
   onMarkReviewed?: (taskId: string) => Promise<void> | void;
   onExtendWorkday?: (taskId: string) => void;
   canClaim?: boolean;
@@ -72,7 +73,7 @@ const formatLocalTime = (value: string) => {
   return `${hour % 12 || 12}:${minute} ${hour >= 12 && hour < 24 ? "PM" : "AM"}`;
 };
 
-export default function TaskCard({ columnId, stageType, statusKey, onOpenDetails, onRemoveTask, onDeleteTask, onEditTask, onClaimTask, onMarkReviewed, onExtendWorkday, canClaim = false, canDelete = true, canEdit = false, canExtendWorkday = false, manHoursSummary, projectTimeZone = DEFAULT_PROJECT_TIME_ZONE, normalWorkdayEnd = DEFAULT_PROJECT_WORKDAY_END, onDragStart, onDragEnd, ...task }: TaskCardProps) {
+export default function TaskCard({ columnId, stageType, statusKey, onOpenDetails, onRemoveTask, onDeleteTask, onEditTask, onClaimTask, onCompleteTask, onMarkReviewed, onExtendWorkday, canClaim = false, canDelete = true, canEdit = false, canExtendWorkday = false, manHoursSummary, projectTimeZone = DEFAULT_PROJECT_TIME_ZONE, normalWorkdayEnd = DEFAULT_PROJECT_WORKDAY_END, onDragStart, onDragEnd, ...task }: TaskCardProps) {
   const [isRemoving, setIsRemoving] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [isMarkingReviewed, setIsMarkingReviewed] = useState(false);
@@ -126,7 +127,7 @@ export default function TaskCard({ columnId, stageType, statusKey, onOpenDetails
           ? "Due today"
           : `due in ${dueDelta}`);
 
-  const baseClasses = "select-none rounded-2xl border bg-white/90 p-4 shadow-[0_10px_25px_-20px_rgba(15,23,42,0.4)] transition-all duration-200";
+  const baseClasses = "select-none rounded-lg border bg-white/90 p-4 shadow-[0_10px_25px_-20px_rgba(15,23,42,0.4)] transition-all duration-200";
   const interactionClasses = canDrag ? "cursor-grab active:cursor-grabbing" : isFutureTask ? "cursor-not-allowed" : "cursor-default";
   const futureTaskClasses = isFutureTask ? "opacity-50" : "";
   const stateClasses = isRemoving
@@ -237,7 +238,7 @@ export default function TaskCard({ columnId, stageType, statusKey, onOpenDetails
   const manHoursTooltip = manHoursSummary?.scheduleState === "legacy"
     ? "Legacy continuous tracking; configure a working schedule"
     : !manHoursSummary?.todayIsSelected
-      ? "Off day — man-hours are not accumulating"
+      ? "Off day. Man-hours are not accumulating"
       : manHoursSummary?.isAccumulating
         ? `Running until ${formatLocalTime(manHoursSummary.effectiveEndLocalTime)}`
         : manHoursSummary?.todayHasExtension
@@ -250,8 +251,7 @@ export default function TaskCard({ columnId, stageType, statusKey, onOpenDetails
       onDragStart={handleDragStartInternal}
       onDragEnd={handleDragEndInternal}
       onClick={() => onOpenDetails?.()}
-      className={`${baseClasses} ${interactionClasses} ${futureTaskClasses} ${stateClasses} border-l-4`.trim()}
-      style={{ borderLeftColor: tone.border, boxShadow: `0 12px 28px -24px ${tone.glow}` }}
+      className={`${baseClasses} ${interactionClasses} ${futureTaskClasses} ${stateClasses}`.trim()}
       title={isFutureTask && !canDrag ? "Task cannot be moved until start date" : undefined}
     >
       <div>
@@ -302,7 +302,7 @@ export default function TaskCard({ columnId, stageType, statusKey, onOpenDetails
                       }}
                       className="flex w-full items-center px-3 py-2 text-left text-xs font-medium text-slate-700 transition hover:bg-slate-50"
                     >
-                      Edit Task
+                      Edit task
                     </button>
                   )}
                   {canEdit && onEditTask && (
@@ -315,7 +315,7 @@ export default function TaskCard({ columnId, stageType, statusKey, onOpenDetails
                       }}
                       className="flex w-full items-center px-3 py-2 text-left text-xs font-medium text-slate-700 transition hover:bg-slate-50"
                     >
-                      Edit Working Dates
+                      Edit working dates
                     </button>
                   )}
                   {showExtendAction ? (
@@ -462,6 +462,21 @@ export default function TaskCard({ columnId, stageType, statusKey, onOpenDetails
           </div>
         </div>
       </div>
+      {!isDone && statusKey !== "todo" && onCompleteTask ? (
+        <div className="mt-4 flex justify-end">
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onCompleteTask(task.id, columnId);
+            }}
+            className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-transform duration-150 ease-out hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+          >
+            <Check size={14} aria-hidden="true" />
+            Mark as done
+          </button>
+        </div>
+      ) : null}
       {isDone && canDelete ? (
         <div className="mt-4 flex justify-end">
           <button
@@ -473,7 +488,7 @@ export default function TaskCard({ columnId, stageType, statusKey, onOpenDetails
             disabled={isRemoving}
             className="cursor-pointer rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-70"
           >
-            Mark as Completed
+            Mark as completed
           </button>
         </div>
       ) : null}

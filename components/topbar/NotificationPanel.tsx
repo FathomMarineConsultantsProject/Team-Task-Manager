@@ -133,7 +133,10 @@ export default function NotificationPanel() {
     if (!profile?.id) return;
 
     void fetchNotifications(true);
-    const interval = setInterval(() => void fetchNotifications(), 30_000);
+    // Background tabs don't poll; returning to one refreshes it straight away.
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") void fetchNotifications();
+    }, 30_000);
     return () => clearInterval(interval);
   }, [fetchNotifications, profile?.id]);
 
@@ -222,7 +225,7 @@ export default function NotificationPanel() {
 
       {/* Dropdown Panel */}
       {isOpen && (
-        <div className="absolute right-0 top-full z-50 mt-2 w-[400px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="absolute right-0 top-full z-50 mt-2 w-[400px] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
           {/* Header */}
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
             <div>

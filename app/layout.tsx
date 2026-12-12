@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import { Schibsted_Grotesk } from "next/font/google";
 import "./globals.css";
 import { AppDataProvider } from "@/components/providers/AppDataProvider";
 import AppShell from "@/components/layout/AppShell";
+
+const appFont = Schibsted_Grotesk({ subsets: ["latin", "latin-ext"], variable: "--font-app", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Team Task Manager",
@@ -14,18 +17,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="h-full antialiased">
+    <html lang="en" suppressHydrationWarning className={`h-full antialiased ${appFont.variable}`}>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap"
-          rel="stylesheet"
-        />
+        {/* Sets the saved theme before the first paint, so light users see no dark flash. */}
+        <script dangerouslySetInnerHTML={{ __html: `try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="light"?"light":"dark"}catch(e){}` }} />
       </head>
       <body className="bg-white text-slate-900">
         <div id="root">

@@ -66,7 +66,7 @@ export default function ProjectBacklogSection({ project, tasks, isOpen, onToggle
               }}
               className="rounded-md bg-green-100 px-2 py-1 text-xs text-green-700 transition hover:bg-green-200"
             >
-              Mark as Completed
+              Mark as completed
             </button>
           ) : null}
           {canDelete && isCompleted ? (

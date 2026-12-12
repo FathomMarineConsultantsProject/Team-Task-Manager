@@ -242,7 +242,7 @@ export default function TaskCheckpoints({
   return (
     <section className={compact ? "" : "overflow-hidden rounded-xl border border-slate-200 bg-white"}>
       <div className={compact ? "mb-2 flex items-center justify-between gap-3" : "flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3"}>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-400">Checkpoints</p>
+        <p className="text-[11px] font-semibold text-slate-400">Checkpoints</p>
         {completedLabel ? <span className="text-xs font-semibold text-slate-500">{completedLabel}</span> : null}
       </div>
 

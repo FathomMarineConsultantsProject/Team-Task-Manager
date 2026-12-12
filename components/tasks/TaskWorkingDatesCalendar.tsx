@@ -260,7 +260,7 @@ export default function TaskWorkingDatesCalendar({
             ? `${dateLabel(date)}, working day, extended until ${displayTime(extension.extendedUntilLocalTime)}${extension.reason ? `. Reason: ${extension.reason}.` : ""}`
             : `${dateLabel(date)}, ${isSelected ? "working day" : "off day"}`;
           const tone = extension
-            ? "bg-amber-300 text-slate-950"
+            ? "bg-orange-500 text-slate-950"
             : isSelected
               ? "bg-blue-600 text-white"
               : "border border-slate-200 bg-white text-slate-700";

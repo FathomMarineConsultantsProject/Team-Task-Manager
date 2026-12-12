@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { fetchAllRows } from "@/lib/fetchAll";
 import { useEffect, useMemo, useState } from "react";
 import ProjectBacklogSection from "../../components/backlog/ProjectBacklogSection";
 import { useAppData } from "@/components/providers/AppDataProvider";
@@ -91,10 +92,11 @@ export default function BacklogPage() {
           return;
         }
 
-        const { data: tasks, error: tasksError } = await supabase
+        const { data: tasks, error: tasksError } = await fetchAllRows(() => supabase
           .from("tasks")
           .select("id, title, status, assigned_to, created_at, updated_at, project_id")
-          .in("project_id", projectIds);
+          .in("project_id", projectIds)
+          .order("id"));
 
         if (tasksError) {
           throw tasksError;
@@ -312,7 +314,7 @@ export default function BacklogPage() {
   if (loading || isProjectsLoading) {
     return (
       <div className="space-y-6 text-slate-900">
-        <h1 className="text-3xl font-semibold">Backlog</h1>
+        <h1 className="text-2xl font-semibold text-slate-900">Backlog</h1>
         <div className="flex min-h-[40vh] items-center justify-center text-sm text-slate-500">Loading backlog...</div>
       </div>
     );
@@ -321,7 +323,7 @@ export default function BacklogPage() {
   if (error) {
     return (
       <div className="space-y-6 text-slate-900">
-        <h1 className="text-3xl font-semibold">Backlog</h1>
+        <h1 className="text-2xl font-semibold text-slate-900">Backlog</h1>
         <div className="flex min-h-[40vh] items-center justify-center text-sm text-red-600">{error}</div>
       </div>
     );
@@ -329,10 +331,10 @@ export default function BacklogPage() {
 
   return (
     <div className="space-y-6 text-slate-900">
-      <h1 className="text-3xl font-semibold">Backlog</h1>
+      <h1 className="text-2xl font-semibold text-slate-900">Backlog</h1>
 
       {safeProjects.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
+        <div className="rounded-lg border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
           No accessible projects found.
         </div>
       ) : (

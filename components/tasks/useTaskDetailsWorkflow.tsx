@@ -816,7 +816,7 @@ export function useTaskDetailsWorkflow({
 
   const renderTaskDetails = () => (
     <>
-      <Modal title="Task Details" isOpen={Boolean(selectedTaskDetails)} onClose={closeTaskDetails}>
+      <Modal title="Task details" isOpen={Boolean(selectedTaskDetails)} onClose={closeTaskDetails}>
         {selectedTaskDetails && (
           <div className="space-y-5 text-sm text-slate-700">
             <div className="space-y-2">
@@ -839,7 +839,7 @@ export function useTaskDetailsWorkflow({
                     {isTitleExpanded ? "Show less" : "Show more"}
                   </button>
                 )}
-                <p className="mt-1 text-xs uppercase tracking-[0.15em] text-slate-500">
+                <p className="mt-1 text-xs text-slate-500">
                   {selectedTaskDetails.status}
                 </p>
               </div>
@@ -855,7 +855,7 @@ export function useTaskDetailsWorkflow({
                     }}
                     className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
                   >
-                    Edit Task
+                    Edit task
                   </button>
                   {onEditWorkingDates ? (
                     <button
@@ -867,7 +867,7 @@ export function useTaskDetailsWorkflow({
                       }}
                       className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
                     >
-                      Edit Working Dates
+                      Edit working dates
                     </button>
                   ) : null}
                 </div>
@@ -889,7 +889,7 @@ export function useTaskDetailsWorkflow({
 
               {selectedTaskDetails.description && (
                 <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-400">Description</p>
+                  <p className="text-[11px] font-semibold text-slate-400">Description</p>
                   <p className="mt-1 text-sm text-slate-700 whitespace-pre-wrap">
                     <LinkifiedText text={selectedTaskDetails.description} />
                   </p>
@@ -904,7 +904,7 @@ export function useTaskDetailsWorkflow({
               />
 
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.15em] text-slate-400 mb-1">Assigned To</p>
+                <p className="text-xs font-semibold text-slate-400 mb-1">Assigned to</p>
                 {(() => {
                   const assignees = selectedTaskDetails.assignees ?? [];
                   if (assignees.length === 0) return <p className="text-sm text-slate-600">Unassigned</p>;
@@ -921,13 +921,13 @@ export function useTaskDetailsWorkflow({
               <p className="text-xs text-slate-500">Created: {formatDateLabel(selectedTaskDetails.createdAt)}</p>
               {selectedTaskDetails.startDate && (
                 <div>
-                  <p className="text-xs text-gray-500">Start Date</p>
+                  <p className="text-xs text-gray-500">Start date</p>
                   <p className="text-sm">{formatOptionalDate(selectedTaskDetails.startDate)}</p>
                 </div>
               )}
               {selectedTaskDetails.endDate && (
                 <div>
-                  <p className="text-xs text-gray-500">Due Date</p>
+                  <p className="text-xs text-gray-500">Due date</p>
                   <p className="text-sm">{formatOptionalDate(selectedTaskDetails.endDate)}</p>
                   <p className="text-xs text-slate-500">Due cutoff: {formatLocalTimeLabel(selectedTaskDetails.normalWorkdayEnd)} ({selectedTaskDetails.projectTimeZone})</p>
                 </div>
@@ -935,25 +935,25 @@ export function useTaskDetailsWorkflow({
 
               <div className="grid grid-cols-2 gap-3 pt-1">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.15em] text-slate-400">Created by</p>
+                  <p className="text-xs font-semibold text-slate-400">Created by</p>
                   <p className="mt-1 text-slate-900">{selectedTaskDetails.createdByName || "Unknown"}</p>
                 </div>
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.15em] text-slate-400">Project</p>
+                  <p className="text-xs font-semibold text-slate-400">Project</p>
                   <p className="mt-1 text-slate-900">{selectedTaskDetails.projectName}</p>
                 </div>
               </div>
               <section className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Document Tracking</p>
+                <p className="text-xs font-semibold text-slate-500">Document tracking</p>
                 <div className="mt-3 grid grid-cols-2 gap-x-5 gap-y-3 text-sm">
                   {[
-                    ["Start Date", formatOptionalDate(selectedTaskDetails.startDate) ?? "—"],
-                    ["Expected Date", formatOptionalDate(selectedTaskDetails.endDate) ?? "—"],
-                    ["Completed Date", formatOptionalDate(selectedTaskDetails.completedAt) ?? "—"],
-                    ["Reviewed Date", formatOptionalDate(selectedTaskDetails.reviewedAt) ?? "—"],
-                    ["Issued Date", formatOptionalDate(selectedTaskDetails.issuedAt) ?? "—"],
-                    ["Required By", selectedTaskDetails.requiredBy ?? "—"],
-                    ["Review Completed By", selectedTaskDetails.reviewCompletedBy ?? "—"],
+                    ["Start date", formatOptionalDate(selectedTaskDetails.startDate) ?? "—"],
+                    ["Expected date", formatOptionalDate(selectedTaskDetails.endDate) ?? "—"],
+                    ["Completed date", formatOptionalDate(selectedTaskDetails.completedAt) ?? "—"],
+                    ["Reviewed date", formatOptionalDate(selectedTaskDetails.reviewedAt) ?? "—"],
+                    ["Issued date", formatOptionalDate(selectedTaskDetails.issuedAt) ?? "—"],
+                    ["Required by", selectedTaskDetails.requiredBy ?? "—"],
+                    ["Review completed by", selectedTaskDetails.reviewCompletedBy ?? "—"],
                   ].map(([label, value]) => (
                     <div key={label}>
                       <p className="text-xs text-slate-500">{label}</p>
@@ -961,7 +961,7 @@ export function useTaskDetailsWorkflow({
                     </div>
                   ))}
                   <div className="col-span-2">
-                    <p className="text-xs text-slate-500">Document / Reference</p>
+                    <p className="text-xs text-slate-500">Document / reference</p>
                     {selectedTaskDetails.documentReference ? (
                       <a href={selectedTaskDetails.documentReference.url} target="_blank" rel="noreferrer" className="mt-0.5 inline-block font-medium text-blue-700 hover:underline">
                         {selectedTaskDetails.documentReference.label?.trim() || selectedTaskDetails.documentReference.url}
@@ -1006,11 +1006,8 @@ export function useTaskDetailsWorkflow({
                 aria-expanded={isDependenciesOpen}
               >
                 <span className="min-w-0">
-                  <span className="block text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-400">
-                    Key Dependencies / Pending Inputs
-                  </span>
-                  <span className="mt-0.5 block text-xs text-slate-500">
-                    Track client inputs, approvals, or blockers needed for this task.
+                  <span className="block text-[11px] font-semibold text-slate-400">
+                    Key dependencies / pending inputs
                   </span>
                 </span>
                 <span className="flex shrink-0 items-center gap-2">
@@ -1047,11 +1044,8 @@ export function useTaskDetailsWorkflow({
                 aria-expanded={isReviewApprovalsOpen}
               >
                 <span className="min-w-0">
-                  <span className="block text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-400">
-                    Review Approvals
-                  </span>
-                  <span className="mt-0.5 block text-xs text-slate-500">
-                    Track required project reviewer approvals for this review cycle.
+                  <span className="block text-[11px] font-semibold text-slate-400">
+                    Review approvals
                   </span>
                 </span>
                 <span className="flex shrink-0 items-center gap-2">
@@ -1095,11 +1089,8 @@ export function useTaskDetailsWorkflow({
                 aria-expanded={isLinksOpen}
               >
                 <span className="min-w-0">
-                  <span className="block text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-400">
-                    Links / References
-                  </span>
-                  <span className="mt-0.5 block text-xs text-slate-500">
-                    Store task-related documents, references, or external links.
+                  <span className="block text-[11px] font-semibold text-slate-400">
+                    Links / references
                   </span>
                 </span>
                 <span className="flex shrink-0 items-center gap-2">
@@ -1133,7 +1124,7 @@ export function useTaskDetailsWorkflow({
             </div>
 
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Activity Timeline</p>
+              <p className="text-xs font-semibold text-slate-400">Activity timeline</p>
               <div className="mt-3 max-h-[200px] overflow-y-auto pr-2 space-y-0">
                 {logsLoading ? (
                   <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500">

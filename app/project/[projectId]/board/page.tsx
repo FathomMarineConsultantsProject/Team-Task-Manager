@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Plus, Users, LayoutDashboard, ChevronDown, ChevronUp, Search, SlidersHorizontal, X, FileDown, MoreHorizontal, Crown, UserMinus, Loader2, Pencil, Trash2, GripVertical, Lock } from "lucide-react";
+import { Plus, Users, ArrowLeft, ChevronDown, ChevronUp, Search, SlidersHorizontal, X, FileDown, MoreHorizontal, Crown, UserMinus, Loader2, Pencil, Trash2, GripVertical, Lock } from "lucide-react";
 import { useExportTasks } from "@/lib/useExportTasks";
 import BoardColumn from "@/components/board/BoardColumn";
 import ProjectManHours from "@/components/board/ProjectManHours";
@@ -200,8 +200,8 @@ function AssignedMembersSelect({ members, selectedIds, onChange, disabled = fals
 
   return (
     <div ref={containerRef} className="relative">
-      <label className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">
-        Assigned Members (Optional)
+      <label className="text-xs font-semibold text-slate-600">
+        Assigned members (optional)
       </label>
       <button
         type="button"
@@ -574,7 +574,7 @@ function ColumnAppearanceFields({
   return (
     <div className="space-y-5">
       <fieldset disabled={disabled} className="border-0 p-0">
-        <legend className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">Color</legend>
+        <legend className="text-xs font-semibold text-slate-600">Color</legend>
         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Column color">
           {COLUMN_COLOR_KEYS.map((key) => {
             const option = COLUMN_COLORS[key];
@@ -600,11 +600,11 @@ function ColumnAppearanceFields({
       </fieldset>
 
       <fieldset disabled={disabled || Boolean(trackingLockedReason)} className="border-0 p-0">
-        <legend className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">Track Man-Hours</legend>
+        <legend className="text-xs font-semibold text-slate-600">Track man-hours</legend>
         <p className="mt-1 text-xs leading-5 text-slate-500">
           {trackingLockedReason ?? "Track time while tasks are in this column."}
         </p>
-        <div className="mt-2 inline-flex overflow-hidden rounded-md border border-slate-300" aria-label="Track Man-Hours">
+        <div className="mt-2 inline-flex overflow-hidden rounded-md border border-slate-300" aria-label="Track man-hours">
           {[false, true].map((value) => (
             <button
               key={String(value)}
@@ -2409,12 +2409,13 @@ export default function ProjectBoardPage({
   );
 
   const onColumnDrop = useCallback(
-    (destination: ColumnId) => {
-      if (!activeDrag) {
+    (destination: ColumnId, completing?: { taskId: string; from: ColumnId }) => {
+      const move = completing ?? activeDrag;
+      if (!move) {
         return;
       }
 
-      const { taskId, from } = activeDrag;
+      const { taskId, from } = move;
 
       if (pendingStatusTaskIds.has(taskId)) {
         setActiveDrag(null);
@@ -2545,6 +2546,22 @@ export default function ProjectBoardPage({
       setDragOverColumn(null);
     },
     [activeDrag, canMoveTask, columns, pendingStatusTaskIds, projectColumns, updateTaskStatus],
+  );
+
+  // Finishing a task stops its timer. Custom columns stay "in progress", whatever
+  // their name says, so this moves the task to the real Done column.
+  const onCompleteTask = useCallback(
+    (taskId: string, from: ColumnId) => {
+      const doneColumn =
+        projectColumns.find((column) => column.stage_type === "done") ??
+        projectColumns.find((column) => column.status_key === "done");
+      if (!doneColumn) {
+        showBoardNotice("This board has no Done column.", "Unable to finish task");
+        return;
+      }
+      onColumnDrop(doneColumn.id, { taskId, from });
+    },
+    [onColumnDrop, projectColumns],
   );
 
   const onRemoveTask = useCallback((taskId: string, column: ColumnId) => {
@@ -3219,7 +3236,7 @@ export default function ProjectBoardPage({
   }
 
   return (
-    <div className="space-y-6 p-8">
+    <div className="space-y-5">
       {boardNotice ? (
         <div
           role="alert"
@@ -3250,14 +3267,14 @@ export default function ProjectBoardPage({
         <div className="rounded-xl border border-slate-200 p-6">
           <div className="space-y-4">
             {/* HEADER: Title + Description + Buttons */}
-            <div className="flex items-start justify-between">
+            <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
               <button
                 type="button"
                 title="View project details"
                 onClick={() => setShowProjectOverviewModal(true)}
                 className="-m-2 flex-1 cursor-pointer rounded-lg p-2 text-left transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-300"
               >
-                <h1 className="text-4xl font-bold tracking-[-0.02em] text-slate-900">{project.name || "Untitled Project"}</h1>
+                <h1 className="text-2xl font-semibold text-slate-900">{project.name || "Untitled Project"}</h1>
                 {project.description ? (
                   <p className="mt-1 text-sm text-slate-600 hover:underline">{project.description}</p>
                 ) : null}
@@ -3269,40 +3286,20 @@ export default function ProjectBoardPage({
                   </p>
                 )}
               </button>
-              <div className="ml-8 flex flex-col items-end gap-2">
-                <div className="flex items-center gap-1.5 rounded-xl border border-slate-200/60 bg-white/80 px-3 py-2 shadow-[0_8px_24px_-16px_rgba(15,23,42,0.5)] backdrop-blur-sm -translate-y-2">
-                  {(timerStart && timerNow !== null) ? (
-                    (() => {
-                      const parts = formatDuration(timerNow - timerStart);
-                      const cells = [
-                        { label: "DAYS", value: parts.days },
-                        { label: "HRS", value: parts.hours },
-                        { label: "MIN", value: parts.minutes },
-                        { label: "SEC", value: parts.seconds },
-                      ];
-                      return cells.map((cell) => (
-                        <div key={cell.label} className="min-w-[52px] rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-1.5 text-center">
-                          <p className="text-[8px] font-semibold uppercase tracking-[0.15em] text-slate-400/90 leading-none mb-1">{cell.label}</p>
-                          <p className="text-[15px] font-bold tabular-nums text-slate-800 leading-none">{cell.value}</p>
-                        </div>
-                      ));
-                    })()
-                  ) : (
-                    ["DAYS", "HRS", "MIN", "SEC"].map((label) => (
-                      <div key={label} className="min-w-[52px] rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-1.5 text-center">
-                        <p className="text-[8px] font-semibold uppercase tracking-[0.15em] text-slate-400/90 leading-none mb-1">{label}</p>
-                        <p className="text-[15px] font-bold tabular-nums text-slate-800 leading-none">--</p>
-                      </div>
-                    ))
-                  )}
-                </div>
-                <div className="flex items-center gap-3">
+              <div className="flex flex-col gap-2 xl:items-end">
+                {timerStart && timerNow !== null && timerNow >= timerStart ? (
+                  <p className="text-sm tabular-nums text-slate-500">
+                    Running for {Math.floor((timerNow - timerStart) / 86_400_000)} days
+                  </p>
+                ) : null}
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
-                    onClick={() => router.push("/dashboard")}
-                    className="flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+                    onClick={() => router.push("/dashboard/projects")}
+                    variant="outline"
+                    className="h-10 gap-2"
                   >
-                    <LayoutDashboard size={16} />
-                    Dashboard
+                    <ArrowLeft size={16} />
+                    All projects
                   </Button>
                   {canManageProjectMembers && (
                     <Button
@@ -3310,19 +3307,21 @@ export default function ProjectBoardPage({
                         setProjectTeamTab("add");
                         setShowAddMemberModal(true);
                       }}
-                      className="flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+                      variant="outline"
+                    className="h-10 gap-2"
                     >
                       <Users size={16} />
-                      Team
+                      Manage team
                     </Button>
                   )}
                   <Button
                     onClick={() => void handleExportTasks()}
                     disabled={isExporting}
-                    className="flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                    variant="outline"
+                    className="h-10 gap-2 disabled:opacity-50"
                   >
                     <FileDown size={16} />
-                    {isExporting ? "Exporting…" : "Export Tasks"}
+                    {isExporting ? "Exporting…" : "Export tasks"}
                   </Button>
                   <Button
                     onClick={() => {
@@ -3333,10 +3332,10 @@ export default function ProjectBoardPage({
                       }
                       openCreateTaskForColumn(todoColumn);
                     }}
-                    className="flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+                    className="h-10 gap-2"
                   >
                     <Plus size={16} />
-                    Create Task
+                    New task
                   </Button>
                 </div>
               </div>
@@ -3348,7 +3347,7 @@ export default function ProjectBoardPage({
                 <button
                   type="button"
                   onClick={() => setTeamExpanded((p) => !p)}
-                  className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-slate-500 hover:text-slate-700 transition"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-700 transition"
                 >
                   Team ({members.length})
                   {teamExpanded
@@ -3400,19 +3399,19 @@ export default function ProjectBoardPage({
                     <div className="max-w-2xl rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                       <div className="flex flex-wrap items-end gap-4">
                         <div className="mr-auto">
-                          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Project Working Hours</p>
+                          <p className="text-xs font-semibold text-slate-500">Project working hours</p>
                           <p className="mt-1 text-xs text-slate-500">Working window in {projectTimeZone}. New schedule calculations use these hours; recorded sessions are unchanged.</p>
                         </div>
                         <label className="text-xs font-semibold text-slate-600">
-                          Start Time
+                          Start time
                           <input type="time" value={workingHoursStart} onChange={(event) => { setWorkingHoursStart(event.target.value); setWorkingHoursSaved(false); }} disabled={!canManageProjectMembers || isSavingWorkingHours} className="mt-1 block rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400 disabled:bg-slate-100" />
                         </label>
                         <label className="text-xs font-semibold text-slate-600">
-                          End Time
+                          End time
                           <input type="time" value={workingHoursEnd} onChange={(event) => { setWorkingHoursEnd(event.target.value); setWorkingHoursSaved(false); }} disabled={!canManageProjectMembers || isSavingWorkingHours} className="mt-1 block rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400 disabled:bg-slate-100" />
                         </label>
                         <div className="min-w-28">
-                          <p className="text-xs font-semibold text-slate-600">Daily Working Time</p>
+                          <p className="text-xs font-semibold text-slate-600">Daily working time</p>
                           <p className="mt-2 text-sm font-semibold text-slate-900">{dailyWorkingMinutes ? `${Math.floor(dailyWorkingMinutes / 60)}h ${String(dailyWorkingMinutes % 60).padStart(2, "0")}m` : "—"}</p>
                         </div>
                         {canManageProjectMembers && (
@@ -3428,7 +3427,7 @@ export default function ProjectBoardPage({
                 )}
                 {reviewerNames.length > 0 && (
                   <p className="mt-3 text-xs text-slate-500">
-                    <span className="font-semibold uppercase tracking-[0.14em] text-slate-400">Reviewers:</span>{" "}
+                    <span className="font-semibold text-slate-400">Reviewers:</span>{" "}
                     <span className="font-medium text-slate-700">{reviewerNames.join(", ")}</span>
                   </p>
                 )}
@@ -3474,34 +3473,34 @@ export default function ProjectBoardPage({
         {showFilters && (
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
             <div>
-              <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Sort By</label>
+              <label className="block text-xs font-semiboldr text-slate-400 mb-1">Sort by</label>
               <select value={boardSort} onChange={(e) => setBoardSort(e.target.value as BoardSortBy)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none">
                 <option value="default">Default</option>
                 <option value="ascending">Ascending</option>
                 <option value="descending">Descending</option>
                 <option value="alphabetical">Alphabetical</option>
-                <option value="due_date">Due Date</option>
-                <option value="start_date">Start Date</option>
-                <option value="near_due">Near Due First</option>
-                <option value="overdue">Overdue First</option>
+                <option value="due_date">Due date</option>
+                <option value="start_date">Start date</option>
+                <option value="near_due">Near due first</option>
+                <option value="overdue">Overdue first</option>
               </select>
             </div>
             <div>
-              <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Time</label>
+              <label className="block text-xs font-semiboldr text-slate-400 mb-1">Time</label>
               <select value={boardTimeFilter} onChange={(e) => setBoardTimeFilter(e.target.value as BoardTimeFilter)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none">
-                <option value="all">All Time</option>
-                <option value="today">Due Today</option>
-                <option value="week">Due This Week</option>
-                <option value="month">Due This Month</option>
+                <option value="all">All time</option>
+                <option value="today">Due today</option>
+                <option value="week">Due this week</option>
+                <option value="month">Due this month</option>
                 <option value="overdue">Overdue</option>
                 <option value="near_due">Near Due (&lt;3d)</option>
-                <option value="completed">Completed Recently</option>
+                <option value="completed">Completed recently</option>
               </select>
             </div>
             <div>
-              <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Member</label>
+              <label className="block text-xs font-semiboldr text-slate-400 mb-1">Member</label>
               <select value={boardMemberFilter} onChange={(e) => setBoardMemberFilter(e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none">
-                <option value="all">All Members</option>
+                <option value="all">All members</option>
                 {members.map((m) => (
                   <option key={m.user_id} value={m.user_id}>{m.user?.name ?? m.user?.email ?? "Unknown"}</option>
                 ))}
@@ -3509,7 +3508,7 @@ export default function ProjectBoardPage({
             </div>
             {(boardSort !== "default" || boardTimeFilter !== "all" || boardMemberFilter !== "all") && (
               <button type="button" onClick={() => { setBoardSort("default"); setBoardTimeFilter("all"); setBoardMemberFilter("all"); }} className="ml-auto text-xs text-blue-600 hover:text-blue-700 font-medium">
-                Clear Filters
+                Clear filters
               </button>
             )}
           </div>
@@ -3639,6 +3638,7 @@ export default function ProjectBoardPage({
                   if (task && summary) void requestWorkdayExtension(task, summary);
                 }}
                 canExtendWorkday={canExtendTaskWorkday}
+                onCompleteTask={onCompleteTask}
                 canClaim={!canManageProject}
                 canDelete={true}
                 canEdit={canEditTaskSchedule}
@@ -3694,10 +3694,10 @@ export default function ProjectBoardPage({
                   setAddColumnError(null);
                   setShowAddColumnModal(true);
                 }}
-                className="group flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/50 p-4 text-sm font-semibold text-slate-500 transition hover:border-slate-300 hover:bg-slate-100/70 hover:text-slate-700"
+                className="group flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-200 bg-slate-50/50 p-4 text-sm font-semibold text-slate-500 transition hover:border-slate-300 hover:bg-slate-100/70 hover:text-slate-700"
               >
                 <Plus size={18} className="text-slate-400 transition group-hover:text-slate-600" />
-                <span>Add Column</span>
+                <span>Add column</span>
               </button>
             </div>
           )}
@@ -3720,7 +3720,7 @@ export default function ProjectBoardPage({
       {renderTaskDetails()}
 
       <Modal
-        title="Add Today’s Working Date"
+        title="Add today’s working date"
         isOpen={Boolean(offDayExtensionTask)}
         onClose={() => {
           if (addingToday) return;
@@ -3781,7 +3781,7 @@ export default function ProjectBoardPage({
 
       {/* PROJECT OVERVIEW MODAL */}
       <Modal
-        title="Project Overview"
+        title="Project overview"
         isOpen={showProjectOverviewModal}
         onClose={() => setShowProjectOverviewModal(false)}
         maxWidth="max-w-3xl"
@@ -3793,7 +3793,7 @@ export default function ProjectBoardPage({
             </div>
 
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Description</p>
+              <p className="text-xs font-semibold text-slate-500">Description</p>
               <div className="mt-2 max-h-[360px] overflow-y-auto whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-relaxed text-slate-700">
                 {project.description?.trim() || "No description provided."}
               </div>
@@ -3801,11 +3801,11 @@ export default function ProjectBoardPage({
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Start Date</p>
+                <p className="text-xs font-semibold text-slate-500">Start date</p>
                 <p className="mt-1 text-sm font-semibold text-slate-900">{formatProjectOverviewDate(project.start_date)}</p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Due Date</p>
+                <p className="text-xs font-semibold text-slate-500">Due date</p>
                 <p className="mt-1 text-sm font-semibold text-slate-900">{formatProjectOverviewDate(project.end_date)}</p>
               </div>
             </div>
@@ -3814,15 +3814,15 @@ export default function ProjectBoardPage({
       </Modal>
 
       {/* CREATE TASK MODAL */}
-      <Modal title="Create Task" isOpen={showCreateTaskModal} bodyRef={createTaskModalBodyRef} resetScrollOnOpen onClose={() => { setShowCreateTaskModal(false); setNewTaskTargetColumnId(null); setNewTaskStatusKey("todo"); setNewTaskCheckpoints([]); setPendingAttachments([]); setWorkingDatesDirty(false); setCreateTaskError(null); }}>
+      <Modal title="Create task" isOpen={showCreateTaskModal} bodyRef={createTaskModalBodyRef} resetScrollOnOpen onClose={() => { setShowCreateTaskModal(false); setNewTaskTargetColumnId(null); setNewTaskStatusKey("todo"); setNewTaskCheckpoints([]); setPendingAttachments([]); setWorkingDatesDirty(false); setCreateTaskError(null); }}>
         <div className="space-y-4">
           <div className="border-b border-slate-200 pb-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Column</p>
+            <p className="text-xs font-semibold text-slate-500">Column</p>
             <p className="mt-1 text-sm font-semibold text-slate-900">{newTaskTargetColumn?.title ?? "To Do"}</p>
           </div>
           <div>
-            <label htmlFor="task-title" className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">
-              Task Title
+            <label htmlFor="task-title" className="text-xs font-semibold text-slate-600">
+              Task title
             </label>
             <input
               id="task-title"
@@ -3838,7 +3838,7 @@ export default function ProjectBoardPage({
 
           <div>
             <div className="mb-2 flex items-center justify-between gap-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">Checkpoints</p>
+              <p className="text-xs font-semibold text-slate-600">Checkpoints</p>
               {newTaskCheckpoints.length > 0 ? (
                 <span className="text-xs font-semibold text-slate-400">{newTaskCheckpoints.filter((checkpoint) => checkpoint.title.trim()).length}</span>
               ) : null}
@@ -3886,8 +3886,8 @@ export default function ProjectBoardPage({
           </div>
 
           <div>
-            <label htmlFor="task-description" className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">
-              Description (Optional)
+            <label htmlFor="task-description" className="text-xs font-semibold text-slate-600">
+              Description (optional)
             </label>
             <textarea
               id="task-description"
@@ -3909,9 +3909,9 @@ export default function ProjectBoardPage({
 
           <div className="mt-4">
             <div className="mb-2">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">Working Dates</p>
+              <p className="text-xs font-semibold text-slate-600">Working dates</p>
               <p className="mt-1 text-xs text-slate-500">
-                Select the dates on which work is planned for this task. Times use {projectTimeZone}; normal working window: 9:00 AM–7:00 PM.
+                Times use {projectTimeZone}. Normal working window is 9:00 AM–7:00 PM.
               </p>
             </div>
             <TaskWorkingDatesCalendar
@@ -3977,7 +3977,7 @@ export default function ProjectBoardPage({
 
       {/* PROJECT TEAM MODAL */}
       <Modal
-        title="Project Team"
+        title="Project team"
         isOpen={showAddMemberModal}
         onClose={() => {
           setSelectedMemberIds([]);
@@ -3996,7 +3996,7 @@ export default function ProjectBoardPage({
                 projectTeamTab === "add" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
               }`}
             >
-              Add Members
+              Add members
             </button>
             <button
               type="button"
@@ -4005,7 +4005,7 @@ export default function ProjectBoardPage({
                 projectTeamTab === "manage" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
               }`}
             >
-              Manage Team
+              Manage team
             </button>
             <button
               type="button"
@@ -4014,15 +4014,15 @@ export default function ProjectBoardPage({
                 projectTeamTab === "reviewer" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
               }`}
             >
-              Add Reviewer
+              Add reviewer
             </button>
           </div>
 
           {projectTeamTab === "add" ? (
             <>
               <div>
-                <label htmlFor="member-select" className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">
-                  Search Member by Name
+                <label htmlFor="member-select" className="text-xs font-semibold text-slate-600">
+                  Search member by name
                 </label>
                 <input
                   id="member-select"
@@ -4036,7 +4036,6 @@ export default function ProjectBoardPage({
                   disabled={isSubmitting}
                   autoFocus
                 />
-                <p className="mt-1 text-xs text-slate-500">Select one or more users by name. Role is shown in suggestions.</p>
                 {filteredUsers.length > 0 ? (
                   <div className="mt-2 max-h-52 overflow-y-auto rounded-lg border border-slate-200 bg-white">
                     {filteredUsers.map((user) => {
@@ -4177,7 +4176,7 @@ export default function ProjectBoardPage({
                                     className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
                                   >
                                     <Crown size={14} />
-                                    Promote to Lead
+                                    Promote to lead
                                   </button>
                                 )}
                                 {canRemoveMember && (
@@ -4188,7 +4187,7 @@ export default function ProjectBoardPage({
                                     className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-50"
                                   >
                                     <UserMinus size={14} />
-                                    Remove from Project
+                                    Remove from project
                                   </button>
                                 )}
                               </div>
@@ -4204,8 +4203,8 @@ export default function ProjectBoardPage({
           ) : (
             <div className="space-y-5">
               <div>
-                <label htmlFor="reviewer-select" className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">
-                  Search Reviewer by Name
+                <label htmlFor="reviewer-select" className="text-xs font-semibold text-slate-600">
+                  Search reviewer by name
                 </label>
                 <input
                   id="reviewer-select"
@@ -4275,7 +4274,7 @@ export default function ProjectBoardPage({
               </div>
 
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">Current Reviewers</p>
+                <p className="text-xs font-semibold text-slate-600">Current reviewers</p>
                 <div className="mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white">
                   {reviewers.length === 0 ? (
                     <div className="px-4 py-8 text-center text-sm text-slate-500">No reviewers assigned.</div>
@@ -4325,7 +4324,7 @@ export default function ProjectBoardPage({
         </div>
       </Modal>
 
-      <Modal title="Remove Project Member" isOpen={Boolean(memberPendingRemoval)} onClose={() => setMemberPendingRemoval(null)}>
+      <Modal title="Remove project member" isOpen={Boolean(memberPendingRemoval)} onClose={() => setMemberPendingRemoval(null)}>
         <p className="text-sm leading-relaxed text-slate-600">
           Remove this member from the project? They will be unassigned from tasks in this project.
         </p>
@@ -4349,11 +4348,11 @@ export default function ProjectBoardPage({
       </Modal>
 
       {/* EDIT TASK MODAL */}
-      <Modal title="Edit Task" isOpen={Boolean(editingTask)} bodyRef={editTaskModalBodyRef} resetScrollOnOpen onClose={closeEditTask}>
+      <Modal title="Edit task" isOpen={Boolean(editingTask)} bodyRef={editTaskModalBodyRef} resetScrollOnOpen onClose={closeEditTask}>
         {editingTask && (
           <div className="space-y-4">
             <div>
-              <label htmlFor="edit-task-title" className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">
+              <label htmlFor="edit-task-title" className="text-xs font-semibold text-slate-600">
                 Title
               </label>
               <input
@@ -4373,7 +4372,7 @@ export default function ProjectBoardPage({
               onSummaryChange={updateCheckpointSummary}
             />
             <div>
-              <label htmlFor="edit-task-description" className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">
+              <label htmlFor="edit-task-description" className="text-xs font-semibold text-slate-600">
                 Description
               </label>
               <textarea
@@ -4395,7 +4394,7 @@ export default function ProjectBoardPage({
               />
             ) : null}
             <div className="min-w-0 rounded-lg">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">Working Dates</p>
+              <p className="text-xs font-semibold text-slate-600">Working dates</p>
               {editScheduleLoading ? (
                 <p className="mt-2 text-sm text-slate-500">Loading working dates…</p>
               ) : editScheduleState ? (
@@ -4479,12 +4478,12 @@ export default function ProjectBoardPage({
             setAddColumnError(null);
           }
         }}
-        title="Add Column"
+        title="Add column"
       >
         <form onSubmit={(e) => void handleAddColumnSubmit(e)} className="space-y-4">
           <div>
-            <label htmlFor="add-column-title" className="block text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">
-              Column Name
+            <label htmlFor="add-column-title" className="block text-xs font-semibold text-slate-600">
+              Column name
             </label>
             <input
               id="add-column-title"
@@ -4554,12 +4553,12 @@ export default function ProjectBoardPage({
             setEditColumnError(null);
           }
         }}
-        title="Edit Column"
+        title="Edit column"
       >
         <form onSubmit={(e) => void handleEditColumnSubmit(e)} className="space-y-4">
           <div>
-            <label htmlFor="edit-column-title" className="block text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">
-              Column Name
+            <label htmlFor="edit-column-title" className="block text-xs font-semibold text-slate-600">
+              Column name
             </label>
             <input
               id="edit-column-title"
@@ -4583,9 +4582,9 @@ export default function ProjectBoardPage({
             trackManHours={editColumnTracksHours}
             onTrackManHoursChange={setEditColumnTracksHours}
             trackingLockedReason={editingColumn?.status_key === "todo"
-              ? "OFF — system column"
+              ? "Off. This is a system column."
               : editingColumn?.status_key === "done"
-                ? "OFF — completed tasks do not track time"
+                ? "Off. Completed tasks do not track time."
                 : undefined}
             disabled={isEditingColumn}
           />
@@ -4631,7 +4630,7 @@ export default function ProjectBoardPage({
             setDeleteError(null);
           }
         }}
-        title="Delete Column"
+        title="Delete column"
       >
         <div className="space-y-4">
           <p className="text-sm text-slate-600">

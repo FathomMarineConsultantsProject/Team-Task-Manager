@@ -17,13 +17,13 @@ export default function Switch({ checked, onCheckedChange, ariaLabel, disabled =
         aria-label={ariaLabel}
         disabled={disabled}
         onClick={() => onCheckedChange(!checked)}
-        className={`relative h-7 w-12 rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${
-          checked ? "bg-slate-900" : "bg-slate-200"
+        className={`relative h-7 w-12 rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${
+          checked ? "bg-blue-500" : "bg-slate-300"
         }`}
       >
         <span
           aria-hidden="true"
-          className={`absolute left-1 top-1 h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${
+          className={`absolute left-1 top-1 h-5 w-5 rounded-full bg-[#e8eef7] shadow-sm transition-transform duration-200 ${
             checked ? "translate-x-5" : "translate-x-0"
           }`}
         />

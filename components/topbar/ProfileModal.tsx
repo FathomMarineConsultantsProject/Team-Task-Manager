@@ -7,6 +7,9 @@ import Avatar from "@/components/ui/Avatar";
 import Button from "@/components/ui/button";
 import AvatarCropModal from "@/components/ui/AvatarCropModal";
 import { useAppData } from "@/components/providers/AppDataProvider";
+import Switch from "@/components/ui/switch";
+import McpSection from "@/components/topbar/McpSection";
+import { applyTheme, useTheme, type Theme } from "@/lib/theme";
 
 /**
  * Auto-compress an image file to a max dimension and JPEG quality.
@@ -64,6 +67,18 @@ export default function ProfileModal({
   const [isUploading, setIsUploading] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const theme = useTheme();
+  const changeTheme = async (next: Theme) => {
+    const previous = theme;
+    applyTheme(next);
+    setError(null);
+    const { error: saveError } = await supabase.auth.updateUser({ data: { theme: next } });
+    if (saveError) {
+      applyTheme(previous);
+      setError("Your theme could not be saved. Try again.");
+    }
+  };
 
   // Crop modal state
   const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
@@ -204,7 +219,7 @@ export default function ProfileModal({
 
   return (
     <>
-      <Modal title="Profile Settings" isOpen={isOpen} onClose={onClose}>
+      <Modal title="Profile settings" isOpen={isOpen} onClose={onClose}>
         <div className="flex flex-col items-center gap-6 py-4">
           {/* Avatar preview */}
           <div className="relative">
@@ -240,7 +255,7 @@ export default function ProfileModal({
             </p>
             <p className="text-sm text-slate-500">{profile?.email ?? ""}</p>
             {profile?.job_role && (
-              <p className="mt-1 text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
+              <p className="mt-1 text-xs font-semibold text-slate-400">
                 {profile.job_role}
               </p>
             )}
@@ -281,6 +296,16 @@ export default function ProfileModal({
                 {isRemoving ? "Removing..." : "Remove"}
               </Button>
             )}
+          </div>
+        </div>
+
+        <div className="space-y-5 border-t border-slate-200 py-5">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-sm font-semibold text-slate-900">Light mode</h3>
+            <Switch checked={theme === "light"} onCheckedChange={(on) => void changeTheme(on ? "light" : "dark")} ariaLabel="Light mode" />
+          </div>
+          <div className="border-t border-slate-200 pt-5">
+            <McpSection />
           </div>
         </div>
       </Modal>
