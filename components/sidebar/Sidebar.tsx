@@ -76,7 +76,7 @@ export default function Sidebar({ isOpen, onNavigate }: { isOpen: boolean; onNav
         </svg>
         <span className="leading-tight">
           <span className="block text-sm font-semibold text-slate-900">Task Manager</span>
-          <span className="block text-xs text-slate-500">One Sea</span>
+          <span className="block text-xs text-slate-500">Fathom Marine Consultants</span>
         </span>
       </Link>
 
