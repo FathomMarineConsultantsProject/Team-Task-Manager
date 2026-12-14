@@ -184,9 +184,10 @@ export function computeWorkload(
       userTasks.get(t.assigned_to)!.push(t);
     }
   }
+  const tasksById = new Map(tasks.map((t) => [t.id, t]));
   for (const a of assignees) {
     if (!userTasks.has(a.user_id)) userTasks.set(a.user_id, []);
-    const task = tasks.find((t) => t.id === a.task_id);
+    const task = tasksById.get(a.task_id);
     if (task && !userTasks.get(a.user_id)!.some((t) => t.id === task.id)) {
       userTasks.get(a.user_id)!.push(task);
     }

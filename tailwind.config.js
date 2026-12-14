@@ -46,26 +46,26 @@ function darkTheme() {
   };
 }
 
-// Light: white cards on a cool off-white, navy text, ocean blue accent.
+// Light: white cards on a soft grey, near-black text, navy accent.
 function lightTheme() {
-  const accent = ramp("#eef6f8", "#d7ebf0", "#b2d7e0", "#7fbbc9", "#4798ab", "#297f95", "#1f6f8b", "#1a5a71", "#19495c", "#173d4d", "#0a2634");
-  const slate = ramp("#f4f7f9", "#eaeff3", "#dbe3ea", "#c3cfd9", "#8b9cac", "#5d7083", "#465a6e", "#31445a", "#1d2f47", "#10233f", "#08162b");
+  const accent = ramp("#eef4fa", "#dbe8f4", "#b9d2e9", "#8ab2d9", "#5389c0", "#2f6aa3", "#1f4e79", "#1a4266", "#163754", "#132e46", "#0c1d2d");
+  const slate = ramp("#f6f7f8", "#eef0f2", "#e3e6ea", "#cdd2d8", "#868e97", "#5e6670", "#4a515a", "#353b43", "#262a30", "#1b1f24", "#101215");
   const hue = (name) => (name === "blue" ? accent : palette[name]);
   const pick = (name, shade) => (NEUTRALS.includes(name) ? slate[shade] : hue(name)[shade]);
   return {
     surface: "#ffffff",
     black: "#000000",
-    borderDefault: "#dbe3ea",
+    borderDefault: "#e3e6ea",
     base: (name) => (NEUTRALS.includes(name) ? slate : hue(name)),
     // Filled buttons use slate-800/900 in the markup: ocean blue here.
     bg: (name, shade) => (NEUTRALS.includes(name) && (shade === 800 || shade === 900) ? accent[shade === 800 ? 700 : 600] : pick(name, shade)),
     text: pick,
     border: (name, shade) => (NEUTRALS.includes(name) && shade === 900 ? accent[600] : pick(name, shade)),
     named: {
-      "page-bg": "#f4f7f9", surface: "#ffffff", ink: "#10233f", field: "#ffffff", line: "rgba(16, 35, 63, 0.1)",
-      "tooltip-bg": "#ffffff", "tooltip-border": "#dbe3ea",
-      "chart-a": "#1f6f8b", "chart-b": "#a7b7c6", "chart-grid": "#eef2f6", "chart-axis": "#cbd5e1", "chart-tick": "#64748b",
-      logo: "#1f4e79", "logo-ink": "#ffffff", "nav-active": "#1f6f8b",
+      "page-bg": "#f6f7f8", surface: "#ffffff", ink: "#1b1f24", field: "#ffffff", line: "rgba(27, 31, 36, 0.1)",
+      "tooltip-bg": "#ffffff", "tooltip-border": "#e3e6ea",
+      "chart-a": "#1f4e79", "chart-b": "#a7b7c6", "chart-grid": "#eef2f6", "chart-axis": "#cbd5e1", "chart-tick": "#64748b",
+      logo: "#1f4e79", "logo-ink": "#ffffff", "nav-active": "#1f4e79",
       "yard-bg": "#e7eef2", "yard-done": "#8ba2b5", "yard-open": "#e8a317", "yard-late": "#cf432c",
     },
   };

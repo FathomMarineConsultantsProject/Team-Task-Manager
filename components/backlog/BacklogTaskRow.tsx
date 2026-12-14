@@ -7,7 +7,7 @@ type UserRow = {
 type TaskWithUser = {
   id: string;
   title: string;
-  status: string;
+  status: string | null;
   assigned_to: string | null;
   created_at: string | null;
   updated_at: string | null;
@@ -39,8 +39,8 @@ function formatDate(dateValue: string | null) {
   });
 }
 
-function formatStatus(status: string) {
-  return status.replace(/_/g, " ");
+function formatStatus(status: string | null) {
+  return (status ?? "todo").replace(/_/g, " ");
 }
 
 function getCompletedInDays(createdAt: string | null, updatedAt: string | null) {
@@ -57,7 +57,7 @@ function getCompletedInDays(createdAt: string | null, updatedAt: string | null) 
 }
 
 export default function BacklogTaskRow({ task, onDelete, canDelete }: { task: TaskWithUser; onDelete: () => void; canDelete?: boolean }) {
-  const styles = statusStyles[task.status] ?? { badge: "bg-gray-100 text-gray-600", dot: "bg-gray-500" };
+  const styles = statusStyles[task.status ?? "todo"] ?? { badge: "bg-gray-100 text-gray-600", dot: "bg-gray-500" };
   const completedDays = task.status === "done" ? getCompletedInDays(task.created_at, task.updated_at) : null;
   const assigneeText = task.assignedUser?.name ?? task.assignedUser?.email ?? "Unassigned";
 

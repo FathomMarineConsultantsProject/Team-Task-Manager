@@ -1,5 +1,6 @@
 import { Trash2 } from "lucide-react";
 import BacklogTaskRow from "@/components/backlog/BacklogTaskRow";
+import Paged from "@/components/ui/Paged";
 
 type UserRow = {
   id: string;
@@ -89,12 +90,15 @@ export default function ProjectBacklogSection({ project, tasks, isOpen, onToggle
         <div className="border-t border-slate-200 divide-y divide-slate-100">
           {tasks.length === 0 ? (
             <p className="px-3 py-3 text-sm text-slate-500">
-              No tasks in this project.
+              No unfinished tasks.
             </p>
           ) : (
-            tasks.map((task) => (
-              <BacklogTaskRow key={task.id} task={task} onDelete={() => onDeleteTask(task.id)} canDelete={canDelete && !isCompleted} />
-            ))
+            <Paged items={tasks} size={10}>{(visible, more) => <>
+              {visible.map((task) => (
+                <BacklogTaskRow key={task.id} task={task} onDelete={() => onDeleteTask(task.id)} canDelete={canDelete && !isCompleted} />
+              ))}
+              {more && <div className="p-2">{more}</div>}
+            </>}</Paged>
           )}
         </div>
       )}

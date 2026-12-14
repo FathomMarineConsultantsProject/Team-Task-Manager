@@ -26,5 +26,9 @@ Then say something like: "On the fuel system chapter, post that the first draft 
 List projects, tasks and members; read a task and its updates; post an update; create, edit, complete or archive projects; manage members, columns, reviewers, checkpoints, links and schedules; delete tasks; change a task's status
 (same permission and review rules as the web app); create a task. It cannot manage user accounts or passwords, permanently delete a project, or upload files. Deleting and archiving are marked so AI clients ask before doing them.
 
+A super admin can also ask how people are doing, for example "Who is behind this week?", "Who hasn't done
+anything today?" or "How is Priya doing this month?". The assistant uses `team_performance`, which refuses
+everyone else. The answers come from task records, so someone working without updating the app looks quiet.
+
 Note: the sign-in token it receives carries the person's normal database access, so only approve
 assistants you trust.

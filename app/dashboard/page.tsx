@@ -203,11 +203,11 @@ export default function DashboardPage() {
 
   const finished = view.weeks[view.weeks.length - 1]?.yours ?? 0;
   const before = view.weeks[view.weeks.length - 2]?.yours ?? 0;
-  const figures: { label: string; value: number; note: string; alert?: boolean; bucket?: Bucket }[] = [
-    { label: "Overdue", value: overdue, note: "", alert: overdue > 0, bucket: "overdue" },
-    { label: "Due this week", value: week, note: "Next seven days", bucket: "week" },
-    { label: "Open in total", value: data.mine.length, note: `In ${view.mineIds.size} ${view.mineIds.size === 1 ? "project" : "projects"}`, bucket: "later" },
-    { label: "You finished this week", value: finished, note: `${before} last week` },
+  const figures: { label: string; value: number; note: string; tone: string; bucket?: Bucket }[] = [
+    { label: "Overdue", value: overdue, note: "", tone: overdue > 0 ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700", bucket: "overdue" },
+    { label: "Due this week", value: week, note: "Next seven days", tone: "bg-amber-100 text-amber-800", bucket: "week" },
+    { label: "Open in total", value: data.mine.length, note: `In ${view.mineIds.size} ${view.mineIds.size === 1 ? "project" : "projects"}`, tone: "bg-sky-100 text-sky-700", bucket: "later" },
+    { label: "You finished this week", value: finished, note: `${before} last week`, tone: "bg-violet-100 text-violet-700" },
   ];
   const show = (bucket: Bucket) => {
     setPicked(bucket);
@@ -228,16 +228,16 @@ export default function DashboardPage() {
             {now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
           </p>
         </div>
-        <dl className="grid w-full grid-cols-2 overflow-hidden rounded-xl border border-slate-200 bg-white sm:grid-cols-4 xl:w-auto">
+        <dl className="grid w-full grid-cols-2 gap-3 sm:grid-cols-4 xl:w-auto">
           {figures.map((figure) => (
-            <div key={figure.label} className="relative min-w-[150px] border-l border-t border-slate-200 px-4 py-2.5 first:border-l-0 sm:border-t-0">
-              <dt className="text-xs text-slate-500">{figure.label}</dt>
+            <div key={figure.label} className={`relative min-w-[150px] rounded-2xl px-4 py-2.5 ${figure.tone}`}>
+              <dt className="text-xs font-medium">{figure.label}</dt>
               <dd className="flex items-baseline gap-2">
-                <span className={`text-2xl font-bold tabular-nums ${figure.alert ? "text-red-600" : "text-slate-900"}`}>{figure.value}</span>
-                {figure.note && <span className="text-xs text-slate-500">{figure.note}</span>}
+                <span className="text-3xl font-bold tabular-nums">{figure.value}</span>
+                {figure.note && <span className="text-xs">{figure.note}</span>}
               </dd>
               {figure.bucket && (
-                <button type="button" aria-label={`Show ${figure.label.toLowerCase()} tasks`} onClick={() => show(figure.bucket!)} className={`absolute inset-0 hover:bg-slate-900/[0.04] focus-visible:-outline-offset-2 ${focusRing}`} />
+                <button type="button" aria-label={`Show ${figure.label.toLowerCase()} tasks`} onClick={() => show(figure.bucket!)} className={`absolute inset-0 rounded-2xl hover:bg-slate-900/[0.06] ${focusRing}`} />
               )}
             </div>
           ))}

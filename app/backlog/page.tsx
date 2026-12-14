@@ -96,6 +96,8 @@ export default function BacklogPage() {
           .from("tasks")
           .select("id, title, status, assigned_to, created_at, updated_at, project_id")
           .in("project_id", projectIds)
+          .or("status.is.null,status.neq.done")
+          .is("completed_at", null)
           .order("id"));
 
         if (tasksError) {
@@ -331,7 +333,12 @@ export default function BacklogPage() {
 
   return (
     <div className="space-y-6 text-slate-900">
-      <h1 className="text-2xl font-semibold text-slate-900">Backlog</h1>
+      <div>
+        <h1 className="text-2xl font-semibold text-slate-900">Backlog</h1>
+        <p className="text-sm text-slate-500">
+          Unfinished tasks. Finished ones are in <a href="/completed" className="font-semibold underline">Completed tasks</a>.
+        </p>
+      </div>
 
       {safeProjects.length === 0 ? (
         <div className="rounded-lg border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">

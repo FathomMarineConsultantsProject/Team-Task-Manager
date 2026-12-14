@@ -1,0 +1,325 @@
+// Server only. Turns the raw records into everything the performance pages show.
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { dayOf } from "@/lib/companyDay";
+import { fetchAllRows } from "@/lib/fetchAll";
+import { computeHours, type HoursInput } from "@/lib/reportHours";
+import { normalizeStatus, STATUS_KEYS } from "@/lib/statusConfig";
+
+export const PERIODS = ["today", "week", "month", "quarter", "all"] as const;
+export type Period = (typeof PERIODS)[number];
+
+const DAY = 86_400_000;
+const startOfDay = (day: string) => new Date(`${day}T00:00:00+05:30`).getTime();
+const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
+const weekday = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay();
+const mondayOf = (day: string) => addDays(day, -((weekday(day) + 6) % 7));
+
+function periodStart(period: Period, today: string) {
+  if (period === "all") return null;
+  if (period === "today") return today;
+  if (period === "week") return mondayOf(today);
+  if (period === "month") return `${today.slice(0, 7)}-01`;
+  const month = Math.floor((Number(today.slice(5, 7)) - 1) / 3) * 3 + 1;
+  return `${today.slice(0, 4)}-${String(month).padStart(2, "0")}-01`;
+}
+
+const round = (n: number) => Math.round(n * 10) / 10;
+const percent = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : null);
+const push = <K, V>(map: Map<K, V[]>, key: K, value: V) => (map.get(key) ?? map.set(key, []).get(key)!).push(value);
+const sendsBack = (log: { from_status: string | null; to_status: string | null }) =>
+  ["done", "in_review", "draft_review"].includes(log.from_status ?? "") && ["todo", "in_progress"].includes(log.to_status ?? "");
+
+type Task = {
+  id: string; title: string | null; status: string | null; project_id: string; assigned_to: string | null;
+  created_at: string | null; completed_at: string | null; end_date: string | null;
+};
+type Log = { task_id: string; from_status: string | null; to_status: string | null; user_id: string | null; created_at: string };
+
+export async function buildReport(db: SupabaseClient, period: Period) {
+  const now = Date.now();
+  const today = dayOf(now);
+  const from = periodStart(period, today);
+  const fromTime = from ? startOfDay(from) : 0;
+  const inPeriod = (value: string | null | undefined) => Boolean(value) && new Date(value!).getTime() >= fromTime;
+  let setupNeeded = false;
+
+  async function all<T>(table: string, columns: string, order = "id", filter?: (query: any) => any) {
+    const result = await fetchAllRows<T>(() => {
+      const query = db.from(table).select(columns);
+      return (filter ? filter(query) : query).order(order);
+    });
+    if (result.error) throw new Error(`${table}: ${result.error.message}`);
+    return result.data ?? [];
+  }
+  /** Tables added by performance_module.sql: empty until it has been run. */
+  async function optional<T>(table: string, columns: string, order: string) {
+    try {
+      return await all<T>(table, columns, order);
+    } catch {
+      setupNeeded = true;
+      return [] as T[];
+    }
+  }
+
+  const [users, projects, tasks, extra, logs, sessions, blockers, updates, planned] = await Promise.all([
+    all<{ id: string; name: string | null; job_role: string | null }>("users", "id, name, job_role"),
+    all<HoursInput["projects"][number] & { name: string; start_date: string | null; end_date: string | null; is_active: boolean | null; is_completed: boolean | null }>(
+      "projects", "id, name, start_date, end_date, is_active, is_completed, time_zone, normal_workday_start, normal_workday_end"),
+    all<Task>("tasks", "id, title, status, project_id, assigned_to, created_at, completed_at, end_date"),
+    all<{ task_id: string; user_id: string }>("task_assignees", "task_id, user_id"),
+    all<Log>("task_logs", "task_id, from_status, to_status, user_id, created_at"),
+    all<{ task_id: string; project_id: string; started_at: string; ended_at: string | null }>(
+      "task_work_sessions", "task_id, project_id, started_at, ended_at"),
+    all<{ id: string; task_id: string; title: string; created_at: string; due_at: string | null }>(
+      "task_dependencies", "id, task_id, title, created_at, due_at", "id", (q) => q.eq("status", "pending")),
+    all<{ task_id: string; user_id: string; created_at: string }>("task_updates", "task_id, user_id, created_at", "id",
+      (q) => (from ? q.gte("created_at", new Date(fromTime).toISOString()) : q)),
+    all<{ task_id: string; work_date: string }>("task_working_dates", "task_id, work_date", "id",
+      (q) => q.gte("work_date", today).lte("work_date", addDays(today, 20))),
+  ]);
+  const [assigneeSessions, schedules, workingDates, extensions] = await Promise.all([
+    all<HoursInput["sessions"][number]>("task_assignee_work_sessions", "task_id, project_id, assignee_id, started_at, ended_at", "id",
+      (q) => (from ? q.or(`ended_at.is.null,ended_at.gt.${new Date(fromTime).toISOString()}`) : q)),
+    all<HoursInput["schedules"][number]>("task_work_schedules", "task_id, effective_from", "task_id"),
+    all<HoursInput["workingDates"][number]>("task_working_dates", "task_id, work_date", "id",
+      (q) => (from ? q.gte("work_date", addDays(from, -1)) : q).lte("work_date", addDays(today, 1))),
+    all<HoursInput["extensions"][number]>("task_workday_extensions", "task_id, work_date, extended_until_local_time", "id",
+      (q) => q.is("cancelled_at", null)),
+  ]);
+  const [departments, estimates, reasons, daysOff, settings, checklist] = await Promise.all([
+    optional<{ user_id: string; department: string }>("user_departments", "user_id, department", "user_id"),
+    optional<{ task_id: string; hours: number }>("task_estimates", "task_id, hours", "task_id"),
+    optional<{ task_id: string; reason: string }>("task_rework_reasons", "task_id, reason", "task_id"),
+    optional<{ id: string; user_id: string | null; day: string }>("days_off", "id, user_id, day", "id"),
+    optional<{ hourly_cost: number | null }>("performance_settings", "hourly_cost", "id"),
+    optional<{ user_id: string; day: string; done: boolean }>("checklist_items", "user_id, day, done", "id"),
+  ]);
+
+  const liveProjects = projects.filter((p) => p.is_active !== false);
+  const projectById = new Map(liveProjects.map((p) => [p.id, p]));
+  const liveTasks = tasks.filter((t) => projectById.has(t.project_id));
+  const taskById = new Map(liveTasks.map((t) => [t.id, t]));
+  const userName = new Map(users.map((u) => [u.id, u.name?.trim() || "Unnamed"]));
+  const estimate = new Map(estimates.map((e) => [e.task_id, Number(e.hours)]));
+  const reason = new Map(reasons.map((r) => [r.task_id, r.reason]));
+
+  const assignees = new Map<string, Set<string>>();
+  const addAssignee = (taskId: string, userId: string) => (assignees.get(taskId) ?? assignees.set(taskId, new Set()).get(taskId)!).add(userId);
+  for (const task of liveTasks) if (task.assigned_to) addAssignee(task.id, task.assigned_to);
+  for (const row of extra) if (taskById.has(row.task_id)) addAssignee(row.task_id, row.user_id);
+  const namesFor = (taskId: string) => [...(assignees.get(taskId) ?? [])].map((id) => userName.get(id)).filter(Boolean).join(", ") || "Unassigned";
+
+  const isDone = (t: Task) => normalizeStatus(t.status) === "done" || Boolean(t.completed_at);
+  const isLate = (t: Task) => !isDone(t) && Boolean(t.end_date) && t.end_date!.slice(0, 10) < today;
+
+  const logsByTask = new Map<string, Log[]>();
+  for (const log of logs) if (taskById.has(log.task_id)) push(logsByTask, log.task_id, log);
+  for (const list of logsByTask.values()) list.sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const everSentBack = new Set<string>();
+  const sentBack: Log[] = [];
+  for (const list of logsByTask.values()) {
+    for (const log of list) {
+      if (!sendsBack(log)) continue;
+      everSentBack.add(log.task_id);
+      if (inPeriod(log.created_at)) sentBack.push(log);
+    }
+  }
+  const sentBackAt = new Map<string, number>();
+  for (const [taskId, list] of logsByTask) {
+    const first = list.find(sendsBack);
+    if (first) sentBackAt.set(taskId, new Date(first.created_at).getTime());
+  }
+  const counted = computeHours({ sessions: assigneeSessions, schedules, workingDates, extensions, projects: liveProjects, sentBackAt }, fromTime, now);
+  const inHours = (map: Map<string, number>) => new Map([...map].filter(([id]) => taskById.has(id)).map(([id, seconds]) => [id, seconds / 3600]));
+  const taskHours = inHours(counted.byTask);
+  const reworkHours = inHours(counted.reworkByTask);
+  const personTaskHours = counted.byPerson
+    .filter((r) => taskById.has(r.taskId))
+    .map((r) => ({ userId: r.userId, taskId: r.taskId, hours: r.seconds / 3600, rework: r.reworkSeconds / 3600 }));
+
+  const completed = liveTasks.filter((t) => inPeriod(t.completed_at));
+  const onTime = (t: Task) => Boolean(t.end_date) && dayOf(t.completed_at!) <= t.end_date!.slice(0, 10);
+  const hourlyCost = settings[0]?.hourly_cost == null ? null : Number(settings[0].hourly_cost);
+
+  // Time spent redoing work, plus the share of the rest that ran over its estimate.
+  const lostShare = (row: { taskId: string; hours: number; rework: number }) => {
+    const est = estimate.get(row.taskId);
+    const total = taskHours.get(row.taskId) ?? 0;
+    return row.rework + (est && total > est ? (row.hours - row.rework) * ((total - est) / total) : 0);
+  };
+
+  const departmentOf = new Map(departments.map((d) => [d.user_id, d.department]));
+  const openSessionSince = new Map(sessions.filter((s) => !s.ended_at).map((s) => [s.task_id, s.started_at]));
+  const nextDays = Array.from({ length: 14 }, (_, i) => addDays(today, i)).filter((d) => ![0, 6].includes(weekday(d)));
+  const holidays = new Set(daysOff.filter((d) => !d.user_id).map((d) => d.day));
+
+  const people = users.map((user) => {
+    const mine = liveTasks.filter((t) => assignees.get(t.id)?.has(user.id));
+    const done = mine.filter((t) => inPeriod(t.completed_at));
+    const dated = done.filter((t) => t.end_date);
+    const hours = personTaskHours.filter((h) => h.userId === user.id);
+    const movedToday = logs.filter((l) => l.user_id === user.id && dayOf(l.created_at) === today && taskById.has(l.task_id));
+    const list = checklist.filter((c) => c.user_id === user.id && c.day === today);
+    const open = mine.filter((t) => !isDone(t));
+    const openIds = new Set(open.map((t) => t.id));
+    const load = new Map<string, number>();
+    for (const row of planned) if (openIds.has(row.task_id)) load.set(row.work_date, (load.get(row.work_date) ?? 0) + 1);
+    const off = new Set(daysOff.filter((d) => d.user_id === user.id).map((d) => d.day));
+    const available = nextDays.filter((d) => !holidays.has(d) && !off.has(d));
+    return {
+      id: user.id,
+      name: userName.get(user.id)!,
+      department: departmentOf.get(user.id)?.trim() || user.job_role?.trim() || "No department",
+      open: open.length,
+      overdue: open.filter(isLate).length,
+      done: done.length,
+      onTime: percent(dated.filter(onTime).length, dated.length),
+      firstTime: percent(done.filter((t) => !everSentBack.has(t.id)).length, done.length),
+      sentBack: new Set(sentBack.filter((l) => assignees.get(l.task_id)?.has(user.id)).map((l) => l.task_id)).size,
+      hours: round(hours.reduce((sum, h) => sum + h.hours, 0)),
+      lostHours: round(hours.reduce((sum, h) => sum + lostShare(h), 0)),
+      score: null as number | null,
+      today: {
+        finished: mine.filter((t) => t.completed_at && dayOf(t.completed_at) === today).map((t) => t.title ?? "Untitled"),
+        moved: movedToday.length,
+        updates: updates.filter((u) => u.user_id === user.id && dayOf(u.created_at) === today).length,
+        working: open.filter((t) => normalizeStatus(t.status) === "in_progress").map((t) => t.title ?? "Untitled"),
+        inReview: open.filter((t) => ["draft_review", "in_review"].includes(normalizeStatus(t.status))).map((t) => t.title ?? "Untitled"),
+        checklist: list.length ? `${list.filter((c) => c.done).length}/${list.length}` : null,
+      },
+      capacity: {
+        available: available.length,
+        planned: available.filter((d) => load.has(d)).length,
+        busiest: Math.max(0, ...load.values()),
+      },
+    };
+  }).filter((p) => p.open || p.done || p.hours || p.sentBack || p.today.moved || p.today.updates || p.today.checklist);
+
+  // "HR Lead" and "HR LEAD" are one department.
+  const spelling = new Map<string, string>();
+  for (const person of people) {
+    const key = person.department.toLowerCase().replace(/\s+/g, " ");
+    person.department = spelling.get(key) ?? spelling.set(key, person.department).get(key)!;
+  }
+
+  // Score out of 100: delivery 40, first-time approval 35, volume against the busiest peer 25.
+  for (const person of people) {
+    if (person.done < 3 || person.onTime === null) continue;
+    const peers = people.filter((p) => p.department === person.department);
+    const most = Math.max(1, ...peers.map((p) => p.done));
+    person.score = Math.round(person.onTime * 0.4 + (person.firstTime ?? 0) * 0.35 + (person.done / most) * 25);
+  }
+
+  const fourWeeksAgo = now - 28 * DAY;
+  const projectRows = liveProjects.map((project) => {
+    const list = liveTasks.filter((t) => t.project_id === project.id);
+    const doneCount = list.filter(isDone).length;
+    const open = list.length - doneCount;
+    const late = list.filter(isLate).length;
+    const recent = list.filter((t) => t.completed_at && new Date(t.completed_at).getTime() >= fourWeeksAgo).length;
+    const actual = percent(doneCount, list.length);
+    const start = project.start_date ? startOfDay(project.start_date.slice(0, 10)) : null;
+    const end = project.end_date ? startOfDay(project.end_date.slice(0, 10)) : null;
+    const expected = start !== null && end !== null && end > start ? Math.round(Math.min(1, Math.max(0, (now - start) / (end - start))) * 100) : null;
+    const variance = expected !== null && actual !== null ? actual - expected : null;
+    const finish = open && recent ? dayOf(now + (open / (recent / 4)) * 7 * DAY) : null;
+    const health = (open && late / open > 0.25) || (variance !== null && variance < -25) ? "Red" : late || (variance !== null && variance < -10) ? "Amber" : "Green";
+    return {
+      id: project.id, name: project.name, completed: Boolean(project.is_completed), total: list.length, open, late,
+      expected, actual, variance, health, due: project.end_date?.slice(0, 10) ?? null, finish, recent,
+      confidence: recent >= 10 ? "High" : recent >= 4 ? "Medium" : "Low",
+      hours: round(list.reduce((sum, t) => sum + (taskHours.get(t.id) ?? 0), 0)),
+    };
+  }).filter((p) => p.total > 0 && !p.completed);
+
+  const taskRef = (t: Task) => ({
+    taskId: t.id, projectId: t.project_id, title: t.title ?? "Untitled", project: projectById.get(t.project_id)!.name, who: namesFor(t.id),
+  });
+  const age = (iso: string) => Math.floor((now - new Date(iso).getTime()) / DAY);
+
+  const stages = new Map<string, number[]>();
+  const waiting: (ReturnType<typeof taskRef> & { days: number; stage: string })[] = [];
+  for (const [taskId, list] of logsByTask) {
+    const task = taskById.get(taskId)!;
+    list.forEach((log, i) => {
+      const stage = log.to_status;
+      if (!stage || stage === "done") return;
+      const next = list[i + 1];
+      if (next) {
+        if (inPeriod(next.created_at)) push(stages, stage, (new Date(next.created_at).getTime() - new Date(log.created_at).getTime()) / DAY);
+      } else if (["in_review", "draft_review"].includes(stage) && normalizeStatus(task.status) === stage && age(log.created_at) >= 2) {
+        waiting.push({ ...taskRef(task), days: age(log.created_at), stage });
+      }
+    });
+  }
+
+  const thisWeek = mondayOf(today);
+  const weeks = Array.from({ length: 8 }, (_, i) => addDays(thisWeek, (i - 7) * 7)).map((start) => ({
+    week: start.slice(5),
+    done: liveTasks.filter((t) => t.completed_at && mondayOf(dayOf(t.completed_at)) === start).length,
+  }));
+
+  const estimated = completed.filter((t) => estimate.has(t.id) && (taskHours.get(t.id) ?? 0) > 0);
+  const earned = estimated.reduce((sum, t) => sum + estimate.get(t.id)!, 0);
+  const actualOnEstimated = estimated.reduce((sum, t) => sum + taskHours.get(t.id)!, 0);
+  const openTasks = liveTasks.filter((t) => !isDone(t));
+  const lostHours = round(people.reduce((sum, p) => sum + p.lostHours, 0));
+
+  return {
+    period,
+    from,
+    today,
+    setupNeeded,
+    hourlyCost,
+    totals: {
+      completed: completed.length,
+      onTime: percent(completed.filter((t) => t.end_date && onTime(t)).length, completed.filter((t) => t.end_date).length),
+      overdue: openTasks.filter(isLate).length,
+      hours: round([...taskHours.values()].reduce((sum, h) => sum + h, 0)),
+      reworkRate: percent(completed.filter((t) => everSentBack.has(t.id)).length, completed.length),
+      reworkHours: round([...reworkHours.values()].reduce((sum, h) => sum + h, 0)),
+      blockers: blockers.filter((b) => taskById.has(b.task_id)).length,
+      lostHours,
+      efficiency: percent(earned, actualOnEstimated),
+      estimatedTasks: estimated.length,
+      undated: liveTasks.filter((t) => isDone(t) && !t.completed_at).length,
+    },
+    people,
+    projects: projectRows,
+    weeks,
+    byStatus: STATUS_KEYS.map((key) => ({ key, count: liveTasks.filter((t) => normalizeStatus(t.status) === key).length })),
+    stages: STATUS_KEYS.filter((k) => stages.has(k)).map((key) => {
+      const values = stages.get(key)!;
+      return { key, days: round(values.reduce((a, b) => a + b, 0) / values.length), samples: values.length };
+    }),
+    rework: sentBack
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .slice(0, 200)
+      .map((l) => ({
+        ...taskRef(taskById.get(l.task_id)!), date: dayOf(l.created_at), from: l.from_status!, to: l.to_status!,
+        reason: reason.get(l.task_id) ?? "", hours: round(taskHours.get(l.task_id) ?? 0),
+      })),
+    blockers: blockers.filter((b) => taskById.has(b.task_id))
+      .map((b) => ({ ...taskRef(taskById.get(b.task_id)!), id: b.id, waitingFor: b.title, days: age(b.created_at), due: b.due_at?.slice(0, 10) ?? null }))
+      .sort((a, b) => b.days - a.days),
+    late: openTasks.filter(isLate)
+      .map((t) => ({ ...taskRef(t), days: Math.round((startOfDay(today) - startOfDay(t.end_date!.slice(0, 10))) / DAY), status: normalizeStatus(t.status) }))
+      .sort((a, b) => b.days - a.days),
+    waiting: waiting.sort((a, b) => b.days - a.days),
+    stuck: [...openSessionSince]
+      .filter(([id, since]) => taskById.has(id) && age(since) >= 3)
+      .map(([id, since]) => ({ ...taskRef(taskById.get(id)!), days: age(since) }))
+      .sort((a, b) => b.days - a.days),
+    // For the setup screen.
+    users: users.map((u) => ({ id: u.id, name: userName.get(u.id)!, jobRole: u.job_role?.trim() ?? "", department: departmentOf.get(u.id) ?? "" }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    estimates: openTasks
+      .filter((t) => normalizeStatus(t.status) !== "todo" || estimate.has(t.id))
+      .map((t) => ({ ...taskRef(t), hours: estimate.get(t.id) ?? null })),
+    daysOff: daysOff.filter((d) => d.day >= today)
+      .map((d) => ({ id: d.id, day: d.day, who: d.user_id ? userName.get(d.user_id) ?? "" : "Everyone" }))
+      .sort((a, b) => a.day.localeCompare(b.day)),
+  };
+}
+
+export type Report = Awaited<ReturnType<typeof buildReport>>;

@@ -1,7 +1,7 @@
 "use client";
 
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { STATUS_KEYS, type StatusKey } from "@/lib/statusConfig";
+import { STATUS_CONFIG, STATUS_KEYS, type StatusKey } from "@/lib/statusConfig";
 import { getWorkflowStatusLabel } from "@/lib/taskReportingStage";
 
 const YOURS = "var(--chart-a)";
@@ -75,7 +75,7 @@ export function OpenByStatus({ counts }: { counts: Record<StatusKey, number> }) 
           <li key={key} className="grid grid-cols-[96px_minmax(0,1fr)_32px] items-center gap-3 text-sm">
             <span className="text-slate-600">{getWorkflowStatusLabel(key)}</span>
             <span aria-hidden="true" className="h-4">
-              <span className="block h-full rounded-r" style={{ width: `${(counts[key] / max) * 100}%`, background: YOURS }} />
+              <span className="block h-full rounded-r" style={{ width: `${(counts[key] / max) * 100}%`, background: STATUS_CONFIG[key].barColor }} />
             </span>
             <span className="text-right font-medium tabular-nums text-slate-900">{counts[key]}</span>
           </li>

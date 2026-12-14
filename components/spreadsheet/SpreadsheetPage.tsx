@@ -1,5 +1,6 @@
 "use client";
 
+import Paged from "@/components/ui/Paged";
 import { fetchAllRows } from "@/lib/fetchAll";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAppData } from "@/components/providers/AppDataProvider";
@@ -390,7 +391,8 @@ export default function SpreadsheetPage() {
                 </td>
               </tr>
             ) : (
-              filteredTasks.map((task, index) => {
+              <Paged items={filteredTasks} size={50}>{(visible, more) => <>
+              {visible.map((task, index) => {
                 const stage = resolveTaskReportingStage(task, columnsById);
                 const statusKey = normalizeStatusKey(stage.workflowStatus);
                 const statusLabel = stage.workflowStatusLabel;
@@ -441,7 +443,9 @@ export default function SpreadsheetPage() {
                   </td>
                 </tr>
                 );
-              })
+              })}
+              {more && <tr><td colSpan={8} className="p-3">{more}</td></tr>}
+              </>}</Paged>
             )}
           </tbody>
         </table>

@@ -128,7 +128,7 @@ export default function NotificationPanel() {
     }
   }, [profile?.id, supabase]);
 
-  // Fetch on mount and poll every 30s
+  // Fetch on mount and poll every minute
   useEffect(() => {
     if (!profile?.id) return;
 
@@ -136,7 +136,7 @@ export default function NotificationPanel() {
     // Background tabs don't poll; returning to one refreshes it straight away.
     const interval = setInterval(() => {
       if (document.visibilityState === "visible") void fetchNotifications();
-    }, 30_000);
+    }, 60_000);
     return () => clearInterval(interval);
   }, [fetchNotifications, profile?.id]);
 

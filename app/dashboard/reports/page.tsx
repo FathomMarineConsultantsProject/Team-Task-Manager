@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useAppData } from "@/components/providers/AppDataProvider";
 import Avatar from "@/components/ui/Avatar";
+import Paged from "@/components/ui/Paged";
 import { RenderMentionText } from "@/components/ui/MentionTextarea";
 import { useTaskDetailsWorkflow } from "@/components/tasks/useTaskDetailsWorkflow";
 import { normalizeStatus, STATUS_CONFIG } from "@/lib/statusConfig";
@@ -2309,7 +2310,7 @@ export default function ReportsPage() {
 
   useEffect(() => {
     setTimerNow(Date.now());
-    const interval = setInterval(() => setTimerNow(Date.now()), 1000);
+    const interval = setInterval(() => setTimerNow(Date.now()), 60_000); // recalculates every task, so not often
     return () => clearInterval(interval);
   }, []);
 
@@ -3509,7 +3510,8 @@ Utilization: ${utilizationScore}%`;
                     </div>
                   ) : (
                     <div className="mt-3 flex-1 min-h-0 overflow-y-auto pr-1 space-y-2">
-                      {overdueTasks.map((t: any) => (
+                      <Paged items={overdueTasks as any[]} size={20}>{(visible, more) => <>
+                      {visible.map((t: any) => (
                         <div
                           key={t.id}
                           className="flex items-center justify-between rounded-lg border border-red-100 bg-red-50/50 px-3 py-2"
@@ -3523,6 +3525,8 @@ Utilization: ${utilizationScore}%`;
                           </span>
                         </div>
                       ))}
+                      {more}
+                      </>}</Paged>
                     </div>
                   )}
                 </div>
@@ -3585,7 +3589,8 @@ Utilization: ${utilizationScore}%`;
                           <span className="shrink-0 text-xs font-bold" style={{ color: stage.color }}>{colTasks.length}</span>
                         </div>
                         <div className="space-y-2">
-                          {colTasks.map((t: any) => (
+                          <Paged items={colTasks as any[]} size={20}>{(visible, more) => <>
+                          {visible.map((t: any) => (
                             <button
                               key={t.id}
                               type="button"
@@ -3628,6 +3633,8 @@ Utilization: ${utilizationScore}%`;
                               </div>
                             </button>
                           ))}
+                          {more}
+                          </>}</Paged>
                           {colTasks.length === 0 && <p className="px-3 py-4 text-center text-xs text-slate-400">No tasks</p>}
                         </div>
                       </div>
@@ -3640,6 +3647,7 @@ Utilization: ${utilizationScore}%`;
 
           {/* ═══ DOCUMENT LIST TAB ═══ */}
           {activeTab === "doclist" && (
+            <Paged key={projectFilter} items={filteredTasks as any[]} size={50}>{(visible, more) => (
             <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[980px] table-fixed text-sm">
@@ -3668,7 +3676,7 @@ Utilization: ${utilizationScore}%`;
                     </tr>
                   </thead>
                   <tbody>
-                    {(filteredTasks as any[]).map((t, i) => {
+                    {visible.map((t, i) => {
                       const rStatus = deriveReportStatus(t as ReportTask);
                       const rCfg = REPORT_STATUS[rStatus];
                       const stage = resolveTaskReportingStage(t, projectColumnsById);
@@ -3753,7 +3761,9 @@ Utilization: ${utilizationScore}%`;
                 </table>
               </div>
               {filteredTasks.length === 0 && <div className="py-12 text-center text-sm text-slate-400">No tasks found.</div>}
+              {more && <div className="p-3">{more}</div>}
             </div>
+            )}</Paged>
           )}
 
           {/* ═══ ACTIVITY TAB ═══ */}
@@ -3769,7 +3779,8 @@ Utilization: ${utilizationScore}%`;
                   {/* Timeline line */}
                   <div className="absolute left-[19px] top-6 bottom-6 w-px bg-slate-200" />
                   <div className="space-y-0">
-                    {activityFeed.map((evt) => {
+                    <Paged items={activityFeed} size={30}>{(visible, more) => <>
+                    {visible.map((evt) => {
                       let Icon = Activity;
                       let iconColor = "#64748b";
                       let iconBg = "bg-slate-100";
@@ -3805,6 +3816,8 @@ Utilization: ${utilizationScore}%`;
                         </div>
                       );
                     })}
+                    {more}
+                    </>}</Paged>
                   </div>
                 </div>
               )}

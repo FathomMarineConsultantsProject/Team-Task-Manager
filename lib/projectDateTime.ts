@@ -23,6 +23,27 @@ export type ProjectTimeSettings = {
   normalWorkdayEnd: string;
 };
 
+// Building a date formatter is slow, and lists ask about the same dates thousands of times.
+const zoneFormatters = new Map<string, Intl.DateTimeFormat>();
+function zoneFormatter(timeZone: string) {
+  let formatter = zoneFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    });
+    zoneFormatters.set(timeZone, formatter);
+  }
+  return formatter;
+}
+const utcTimes = new Map<string, number>();
+
 export function getProjectTimeSettings(input?: {
   timeZone?: string | null;
   normalWorkdayStart?: string | null;
@@ -30,7 +51,7 @@ export function getProjectTimeSettings(input?: {
 }): ProjectTimeSettings {
   let timeZone = input?.timeZone?.trim() || DEFAULT_PROJECT_TIME_ZONE;
   try {
-    new Intl.DateTimeFormat("en", { timeZone }).format();
+    zoneFormatter(timeZone);
   } catch {
     timeZone = DEFAULT_PROJECT_TIME_ZONE;
   }
@@ -103,16 +124,7 @@ export function listDateOnlyRange(start: string, end: string, limit = 366): stri
 
 function zonedParts(instant: Date, timeZone: string) {
   const values: Record<string, number> = {};
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(instant).forEach((part) => {
+  zoneFormatter(timeZone).formatToParts(instant).forEach((part) => {
     if (part.type !== "literal") values[part.type] = Number(part.value);
   });
   return {
@@ -142,6 +154,9 @@ export function projectLocalDateTimeToUtc(
   const date = parseDateOnly(dateOnly);
   const time = parseTimeOnly(localTime);
   if (!date || !time) throw new Error("Expected valid project-local date and time.");
+  const key = `${dateOnly} ${localTime} ${timeZone}`;
+  const known = utcTimes.get(key);
+  if (known !== undefined) return new Date(known);
 
   const targetWallClock = Date.UTC(
     date.year,
@@ -178,6 +193,7 @@ export function projectLocalDateTimeToUtc(
   ) {
     throw new Error("Project-local date/time does not exist in the selected timezone.");
   }
+  utcTimes.set(key, result.getTime());
   return result;
 }
 
