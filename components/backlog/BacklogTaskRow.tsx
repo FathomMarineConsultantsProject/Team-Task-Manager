@@ -62,13 +62,13 @@ export default function BacklogTaskRow({ task, onDelete, canDelete }: { task: Ta
   const assigneeText = task.assignedUser?.name ?? task.assignedUser?.email ?? "Unassigned";
 
   return (
-    <div className="flex items-center justify-between px-3 py-3 hover:bg-gray-50 cursor-pointer transition-all duration-150">
+    <div className="relative flex flex-col gap-2 px-3 py-3 pr-11 sm:pr-3 sm:flex-row sm:items-center sm:justify-between sm:gap-0 hover:bg-gray-50 cursor-pointer transition-all duration-150">
       <div className="flex min-w-0 items-center gap-3">
-        <div className={["w-2 h-2 rounded-full", styles.dot].join(" ")} />
-        <p className="truncate text-base font-medium text-slate-900">{task.title}</p>
+        <div className={["w-2 h-2 shrink-0 rounded-full", styles.dot].join(" ")} />
+        <p className="min-w-0 break-words text-base font-medium text-slate-900 sm:truncate">{task.title}</p>
       </div>
 
-      <div className="ml-4 flex items-center gap-3 text-sm text-slate-600">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 pl-5 text-sm text-slate-600 sm:ml-4 sm:flex-nowrap sm:pl-0">
         <span
           className={[
             "inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold",
@@ -87,7 +87,7 @@ export default function BacklogTaskRow({ task, onDelete, canDelete }: { task: Ta
               e.stopPropagation();
               onDelete();
             }}
-            className="rounded px-2 py-1 text-slate-400 hover:text-red-600 transition-colors"
+            className="absolute right-2 top-2.5 rounded px-2 py-1 text-slate-400 sm:static hover:text-red-600 transition-colors"
             aria-label="Delete task"
           >
             ✕

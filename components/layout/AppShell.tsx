@@ -1,5 +1,6 @@
 "use client";
 
+import { getHiddenIds } from "@/lib/hiddenPeople";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Sparkles } from "lucide-react";
@@ -103,10 +104,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         normal_workday_end: string | null;
       } | null;
       const projectName = projectData?.name ?? "Unknown";
-      const memberRows = (membersRes.data ?? []) as unknown as {
+      const hidden = await getHiddenIds();
+      const memberRows = ((membersRes.data ?? []) as unknown as {
         user_id: string;
         user: { id: string; name: string | null; email: string | null } | { id: string; name: string | null; email: string | null }[] | null;
-      }[];
+      }[]).filter((row) => !hidden.has(row.user_id));
       const taskRows = (tasksRes.data ?? []) as {
         id: string;
         title: string | null;

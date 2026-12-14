@@ -1,4 +1,5 @@
 import { json, requireAdmin } from "@/lib/adminAuth";
+import { hiddenUserIds } from "@/lib/hiddenUsers";
 
 export async function GET(req: Request) {
   const context = await requireAdmin(req);
@@ -27,5 +28,6 @@ export async function GET(req: Request) {
     return json({ users: fallback.data ?? [] });
   }
 
-  return json({ users: data ?? [] });
+  const hidden = await hiddenUserIds(context.adminClient).catch(() => new Set<string>());
+  return json({ users: (data ?? []).map((user) => ({ ...user, hidden: hidden.has(user.id) })) });
 }

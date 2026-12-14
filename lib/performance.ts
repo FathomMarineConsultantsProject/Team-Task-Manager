@@ -2,8 +2,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dayOf } from "@/lib/companyDay";
 import { fetchAllRows } from "@/lib/fetchAll";
+import { hiddenUserIds } from "@/lib/hiddenUsers";
 import { computeHours, type HoursInput } from "@/lib/reportHours";
+import { buildExtra } from "@/lib/performanceExtra";
 import { normalizeStatus, STATUS_KEYS } from "@/lib/statusConfig";
+import { isFmcTeam, isMonitoringAccount, jobTitle } from "@/lib/team";
 
 export const PERIODS = ["today", "week", "month", "quarter", "all"] as const;
 export type Period = (typeof PERIODS)[number];
@@ -35,12 +38,15 @@ type Task = {
 };
 type Log = { task_id: string; from_status: string | null; to_status: string | null; user_id: string | null; created_at: string };
 
-export async function buildReport(db: SupabaseClient, period: Period) {
+/** `fmcOnly` keeps our own company's people and the tasks they are on. */
+export async function buildReport(db: SupabaseClient, period: Period, fmcOnly = false) {
   const now = Date.now();
   const today = dayOf(now);
   const from = periodStart(period, today);
   const fromTime = from ? startOfDay(from) : 0;
   const inPeriod = (value: string | null | undefined) => Boolean(value) && new Date(value!).getTime() >= fromTime;
+  // The timesheet always needs the last seven days, however short the period.
+  const hoursFrom = from && from > addDays(today, -6) ? addDays(today, -6) : from;
   let setupNeeded = false;
 
   async function all<T>(table: string, columns: string, order = "id", filter?: (query: any) => any) {
@@ -61,8 +67,8 @@ export async function buildReport(db: SupabaseClient, period: Period) {
     }
   }
 
-  const [users, projects, tasks, extra, logs, sessions, blockers, updates, planned] = await Promise.all([
-    all<{ id: string; name: string | null; job_role: string | null }>("users", "id, name, job_role"),
+  const [everyone, projects, tasks, extra, logs, sessions, blockers, updates, planned] = await Promise.all([
+    all<{ id: string; name: string | null; job_role: string | null; email: string | null }>("users", "id, name, job_role, email"),
     all<HoursInput["projects"][number] & { name: string; start_date: string | null; end_date: string | null; is_active: boolean | null; is_completed: boolean | null }>(
       "projects", "id, name, start_date, end_date, is_active, is_completed, time_zone, normal_workday_start, normal_workday_end"),
     all<Task>("tasks", "id, title, status, project_id, assigned_to, created_at, completed_at, end_date"),
@@ -75,14 +81,14 @@ export async function buildReport(db: SupabaseClient, period: Period) {
     all<{ task_id: string; user_id: string; created_at: string }>("task_updates", "task_id, user_id, created_at", "id",
       (q) => (from ? q.gte("created_at", new Date(fromTime).toISOString()) : q)),
     all<{ task_id: string; work_date: string }>("task_working_dates", "task_id, work_date", "id",
-      (q) => q.gte("work_date", today).lte("work_date", addDays(today, 20))),
+      (q) => q.gte("work_date", mondayOf(today)).lte("work_date", addDays(today, 27))),
   ]);
   const [assigneeSessions, schedules, workingDates, extensions] = await Promise.all([
     all<HoursInput["sessions"][number]>("task_assignee_work_sessions", "task_id, project_id, assignee_id, started_at, ended_at", "id",
-      (q) => (from ? q.or(`ended_at.is.null,ended_at.gt.${new Date(fromTime).toISOString()}`) : q)),
+      (q) => (hoursFrom ? q.or(`ended_at.is.null,ended_at.gt.${new Date(startOfDay(hoursFrom)).toISOString()}`) : q)),
     all<HoursInput["schedules"][number]>("task_work_schedules", "task_id, effective_from", "task_id"),
     all<HoursInput["workingDates"][number]>("task_working_dates", "task_id, work_date", "id",
-      (q) => (from ? q.gte("work_date", addDays(from, -1)) : q).lte("work_date", addDays(today, 1))),
+      (q) => (hoursFrom ? q.gte("work_date", addDays(hoursFrom, -1)) : q).lte("work_date", addDays(today, 1))),
     all<HoursInput["extensions"][number]>("task_workday_extensions", "task_id, work_date, extended_until_local_time", "id",
       (q) => q.is("cancelled_at", null)),
   ]);
@@ -94,10 +100,32 @@ export async function buildReport(db: SupabaseClient, period: Period) {
     optional<{ hourly_cost: number | null }>("performance_settings", "hourly_cost", "id"),
     optional<{ user_id: string; day: string; done: boolean }>("checklist_items", "user_id, day, done", "id"),
   ]);
+  const [decisions, meetings, actions, finances, owners] = await Promise.all([
+    optional<{ id: string; title: string; owner_id: string | null; due: string | null; done: boolean; created_at: string }>("decisions", "id, title, owner_id, due, done, created_at", "id"),
+    optional<{ id: string; title: string; held_on: string; notes: string }>("meetings", "id, title, held_on, notes", "id"),
+    optional<{ id: string; meeting_id: string; title: string; owner_id: string | null; due: string | null; done: boolean }>("meeting_actions", "id, meeting_id, title, owner_id, due, done", "id"),
+    optional<{ project_id: string; contract_value: number | null; budget_hours: number | null }>("project_finances", "project_id, contract_value, budget_hours", "project_id"),
+    optional<{ dependency_id: string; owner_id: string }>("blocker_owners", "dependency_id, owner_id", "dependency_id"),
+  ]);
+  const ownerOf = new Map(owners.map((o) => [o.dependency_id, o.owner_id]));
 
+  const hidden = await hiddenUserIds(db);
+  const users = everyone.filter((u) => !hidden.has(u.id));
   const liveProjects = projects.filter((p) => p.is_active !== false);
   const projectById = new Map(liveProjects.map((p) => [p.id, p]));
-  const liveTasks = tasks.filter((t) => projectById.has(t.project_id));
+  // A task only hidden people worked on leaves every count.
+  const workers = new Map<string, string[]>();
+  for (const row of extra) push(workers, row.task_id, row.user_id);
+  const idsOn = (t: Task) => [...(t.assigned_to ? [t.assigned_to] : []), ...(workers.get(t.id) ?? [])];
+  const onlyHidden = (t: Task) => {
+    const ids = idsOn(t);
+    return ids.length > 0 && ids.every((id) => hidden.has(id));
+  };
+  const measured = users.filter((u) => !isMonitoringAccount(u.job_role) && (!fmcOnly || isFmcTeam(u)));
+  const measuredIds = new Set(measured.map((u) => u.id));
+  const liveTasks = tasks.filter(
+    (t) => projectById.has(t.project_id) && !onlyHidden(t) && (!fmcOnly || idsOn(t).some((id) => measuredIds.has(id))),
+  );
   const taskById = new Map(liveTasks.map((t) => [t.id, t]));
   const userName = new Map(users.map((u) => [u.id, u.name?.trim() || "Unnamed"]));
   const estimate = new Map(estimates.map((e) => [e.task_id, Number(e.hours)]));
@@ -133,6 +161,8 @@ export async function buildReport(db: SupabaseClient, period: Period) {
   const inHours = (map: Map<string, number>) => new Map([...map].filter(([id]) => taskById.has(id)).map(([id, seconds]) => [id, seconds / 3600]));
   const taskHours = inHours(counted.byTask);
   const reworkHours = inHours(counted.reworkByTask);
+  // Project money and earned value compare all the work done with all the hours, whatever the period.
+  const everyHour = fromTime ? inHours(computeHours({ sessions: assigneeSessions, schedules, workingDates, extensions, projects: liveProjects, sentBackAt }, 0, now).byTask) : taskHours;
   const personTaskHours = counted.byPerson
     .filter((r) => taskById.has(r.taskId))
     .map((r) => ({ userId: r.userId, taskId: r.taskId, hours: r.seconds / 3600, rework: r.reworkSeconds / 3600 }));
@@ -153,7 +183,7 @@ export async function buildReport(db: SupabaseClient, period: Period) {
   const nextDays = Array.from({ length: 14 }, (_, i) => addDays(today, i)).filter((d) => ![0, 6].includes(weekday(d)));
   const holidays = new Set(daysOff.filter((d) => !d.user_id).map((d) => d.day));
 
-  const people = users.map((user) => {
+  const people = measured.map((user) => {
     const mine = liveTasks.filter((t) => assignees.get(t.id)?.has(user.id));
     const done = mine.filter((t) => inPeriod(t.completed_at));
     const dated = done.filter((t) => t.end_date);
@@ -163,17 +193,20 @@ export async function buildReport(db: SupabaseClient, period: Period) {
     const open = mine.filter((t) => !isDone(t));
     const openIds = new Set(open.map((t) => t.id));
     const load = new Map<string, number>();
-    for (const row of planned) if (openIds.has(row.task_id)) load.set(row.work_date, (load.get(row.work_date) ?? 0) + 1);
+    for (const row of planned) if (row.work_date >= today && openIds.has(row.task_id)) load.set(row.work_date, (load.get(row.work_date) ?? 0) + 1);
     const off = new Set(daysOff.filter((d) => d.user_id === user.id).map((d) => d.day));
     const available = nextDays.filter((d) => !holidays.has(d) && !off.has(d));
     return {
       id: user.id,
       name: userName.get(user.id)!,
-      department: departmentOf.get(user.id)?.trim() || user.job_role?.trim() || "No department",
+      department: departmentOf.get(user.id)?.trim() || jobTitle(user.job_role) || "No department",
       open: open.length,
       overdue: open.filter(isLate).length,
       done: done.length,
       onTime: percent(dated.filter(onTime).length, dated.length),
+      early: dated.filter((t) => dayOf(t.completed_at!) < t.end_date!.slice(0, 10)).length,
+      onDay: dated.filter((t) => dayOf(t.completed_at!) === t.end_date!.slice(0, 10)).length,
+      finishedLate: dated.filter((t) => !onTime(t)).length,
       firstTime: percent(done.filter((t) => !everSentBack.has(t.id)).length, done.length),
       sentBack: new Set(sentBack.filter((l) => assignees.get(l.task_id)?.has(user.id)).map((l) => l.task_id)).size,
       hours: round(hours.reduce((sum, h) => sum + h.hours, 0)),
@@ -210,6 +243,17 @@ export async function buildReport(db: SupabaseClient, period: Period) {
     person.score = Math.round(person.onTime * 0.4 + (person.firstTime ?? 0) * 0.35 + (person.done / most) * 25);
   }
 
+  // Earned against actual hours, on finished tasks that have an estimate.
+  const byDepartment = new Map<string, { earned: number; actual: number }>();
+  for (const row of personTaskHours) {
+    const est = estimate.get(row.taskId);
+    const total = taskHours.get(row.taskId) ?? 0;
+    const person = people.find((p) => p.id === row.userId);
+    if (!est || !total || !person || !inPeriod(taskById.get(row.taskId)!.completed_at)) continue;
+    const sum = byDepartment.get(person.department) ?? { earned: 0, actual: 0 };
+    byDepartment.set(person.department, { earned: sum.earned + est * (row.hours / total), actual: sum.actual + row.hours });
+  }
+
   const fourWeeksAgo = now - 28 * DAY;
   const projectRows = liveProjects.map((project) => {
     const list = liveTasks.filter((t) => t.project_id === project.id);
@@ -234,6 +278,7 @@ export async function buildReport(db: SupabaseClient, period: Period) {
 
   const taskRef = (t: Task) => ({
     taskId: t.id, projectId: t.project_id, title: t.title ?? "Untitled", project: projectById.get(t.project_id)!.name, who: namesFor(t.id),
+    whoIds: [...(assignees.get(t.id) ?? [])],
   });
   const age = (iso: string) => Math.floor((now - new Date(iso).getTime()) / DAY);
 
@@ -285,6 +330,9 @@ export async function buildReport(db: SupabaseClient, period: Period) {
       undated: liveTasks.filter((t) => isDone(t) && !t.completed_at).length,
     },
     people,
+    departmentHours: [...byDepartment].map(([name, h]) => ({ name, earned: round(h.earned), actual: round(h.actual) })),
+    // People with no tasks and no activity, who are not in `people`.
+    idle: measured.filter((u) => !people.some((p) => p.id === u.id)).map((u) => userName.get(u.id)!),
     projects: projectRows,
     weeks,
     byStatus: STATUS_KEYS.map((key) => ({ key, count: liveTasks.filter((t) => normalizeStatus(t.status) === key).length })),
@@ -300,7 +348,10 @@ export async function buildReport(db: SupabaseClient, period: Period) {
         reason: reason.get(l.task_id) ?? "", hours: round(taskHours.get(l.task_id) ?? 0),
       })),
     blockers: blockers.filter((b) => taskById.has(b.task_id))
-      .map((b) => ({ ...taskRef(taskById.get(b.task_id)!), id: b.id, waitingFor: b.title, days: age(b.created_at), due: b.due_at?.slice(0, 10) ?? null }))
+      .map((b) => ({
+        ...taskRef(taskById.get(b.task_id)!), id: b.id, waitingFor: b.title, days: age(b.created_at), due: b.due_at?.slice(0, 10) ?? null,
+        ownerId: ownerOf.get(b.id) ?? "",
+      }))
       .sort((a, b) => b.days - a.days),
     late: openTasks.filter(isLate)
       .map((t) => ({ ...taskRef(t), days: Math.round((startOfDay(today) - startOfDay(t.end_date!.slice(0, 10))) / DAY), status: normalizeStatus(t.status) }))
@@ -310,11 +361,36 @@ export async function buildReport(db: SupabaseClient, period: Period) {
       .filter(([id, since]) => taskById.has(id) && age(since) >= 3)
       .map(([id, since]) => ({ ...taskRef(taskById.get(id)!), days: age(since) }))
       .sort((a, b) => b.days - a.days),
+    ...buildExtra({
+      today, now, from, tasks: liveTasks, logs: logsByTask, everSentBack, assignees, people,
+      projects: liveProjects.filter((p) => !p.is_completed), planned, daysOff,
+      hoursInput: { sessions: assigneeSessions.filter((s) => taskById.has(s.task_id)), schedules, workingDates, extensions, projects: liveProjects, sentBackAt },
+    }),
+    decisions: decisions
+      .map((d) => ({ ...d, owner: d.owner_id ? userName.get(d.owner_id) ?? "" : "" }))
+      .sort((a, b) => Number(a.done) - Number(b.done) || b.created_at.localeCompare(a.created_at)),
+    meetings: meetings
+      .sort((a, b) => b.held_on.localeCompare(a.held_on))
+      .map((m) => ({ ...m, actions: actions.filter((a) => a.meeting_id === m.id).map((a) => ({ ...a, owner: a.owner_id ? userName.get(a.owner_id) ?? "" : "" })) })),
+    finances: liveProjects.filter((p) => !p.is_completed).map((p) => {
+      const list = liveTasks.filter((t) => t.project_id === p.id);
+      const row = finances.find((f) => f.project_id === p.id);
+      return {
+        id: p.id, name: p.name,
+        contract: row?.contract_value == null ? null : Number(row.contract_value),
+        budget: row?.budget_hours == null ? null : Number(row.budget_hours),
+        done: percent(list.filter(isDone).length, list.length),
+        hours: round(list.reduce((sum, t) => sum + (everyHour.get(t.id) ?? 0), 0)),
+      };
+    }).sort((a, b) => a.name.localeCompare(b.name)),
+    openTasks: openTasks.map((t) => ({ taskId: t.id, label: `${t.title ?? "Untitled"} (${projectById.get(t.project_id)!.name})` })),
     // For the setup screen.
-    users: users.map((u) => ({ id: u.id, name: userName.get(u.id)!, jobRole: u.job_role?.trim() ?? "", department: departmentOf.get(u.id) ?? "" }))
+    users: users.map((u) => ({ id: u.id, name: userName.get(u.id)!, jobRole: jobTitle(u.job_role), department: departmentOf.get(u.id) ?? "" }))
       .sort((a, b) => a.name.localeCompare(b.name)),
     estimates: openTasks
       .filter((t) => normalizeStatus(t.status) !== "todo" || estimate.has(t.id))
+      // Newest first, or today's work ends up under months of old tasks.
+      .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""))
       .map((t) => ({ ...taskRef(t), hours: estimate.get(t.id) ?? null })),
     daysOff: daysOff.filter((d) => d.day >= today)
       .map((d) => ({ id: d.id, day: d.day, who: d.user_id ? userName.get(d.user_id) ?? "" : "Everyone" }))

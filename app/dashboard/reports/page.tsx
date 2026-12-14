@@ -1,6 +1,7 @@
 "use client";
 
 import { fetchAllRows, fetchByIds } from "@/lib/fetchAll";
+import { getHiddenIds, isHiddenTask } from "@/lib/hiddenPeople";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -2255,8 +2256,14 @@ export default function ReportsPage() {
           .order("sort_order", { ascending: true }),
       ]);
 
+      const hidden = await getHiddenIds();
+      const allAssignees = (assigneesRes.data ?? []) as AnalyticsAssignee[];
+      const also = new Map<string, string[]>();
+      for (const a of allAssignees) also.set(a.task_id, [...(also.get(a.task_id) ?? []), a.user_id]);
       const projectSettingsById = new Map(projects.map((project) => [project.id, project]));
-      const allTasks = ((tasksRes.data ?? []) as (AnalyticsTask & { project_id?: string; title?: string })[]).map((task) => {
+      const allTasks = ((tasksRes.data ?? []) as (AnalyticsTask & { project_id?: string; title?: string })[])
+        .filter((task) => !isHiddenTask(hidden, [task.assigned_to, ...(also.get(task.id) ?? [])]))
+        .map((task) => {
         const project = task.project_id ? projectSettingsById.get(task.project_id) : null;
         const settings = getProjectTimeSettings({
           timeZone: project?.time_zone,
@@ -2267,18 +2274,18 @@ export default function ReportsPage() {
       });
       setTasks(allTasks);
       setLogs((logsRes.data ?? []) as (AnalyticsLog & { task_id?: string })[]);
-      setAssignees((assigneesRes.data ?? []) as AnalyticsAssignee[]);
-      const allUsers = (usersRes.data ?? []) as AnalyticsUser[];
+      setAssignees(allAssignees.filter((a) => !hidden.has(a.user_id)));
+      const allUsers = ((usersRes.data ?? []) as AnalyticsUser[]).filter((user) => !hidden.has(user.id));
       setUsers(allUsers);
-      setProjectMembers((pmRes.data ?? []) as ProjectMemberInfo[]);
-      setProjectReviewers((reviewersRes.data ?? []) as ProjectReviewerInfo[]);
+      setProjectMembers(((pmRes.data ?? []) as ProjectMemberInfo[]).filter((m) => !hidden.has(m.user_id)));
+      setProjectReviewers(((reviewersRes.data ?? []) as ProjectReviewerInfo[]).filter((r) => !hidden.has(r.user_id)));
       setProjectColumns((columnsRes.data ?? []) as ProjectColumnInfo[]);
 
       // Enrich comments
       const usersById = new Map(allUsers.map((u) => [u.id, u]));
       const tasksById = new Map(allTasks.map((t: any) => [t.id, t]));
       const projectsById = new Map(projects.map((p) => [p.id, p]));
-      const enriched: EnrichedComment[] = ((commentsRes.data ?? []) as CommentRow[]).map((row) => {
+      const enriched: EnrichedComment[] = ((commentsRes.data ?? []) as CommentRow[]).filter((row) => !hidden.has(row.user_id)).map((row) => {
         const user = usersById.get(row.user_id);
         const task = tasksById.get(row.task_id) as any;
         const proj = projectsById.get(row.project_id);

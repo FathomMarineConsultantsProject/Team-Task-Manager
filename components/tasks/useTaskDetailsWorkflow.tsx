@@ -1,5 +1,6 @@
 "use client";
 
+import { getHiddenIds } from "@/lib/hiddenPeople";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import Modal from "@/components/ui/modal";
@@ -650,7 +651,9 @@ export function useTaskDetailsWorkflow({
         return;
       }
 
+      const hidden = await getHiddenIds();
       const normalized = ((data as ProjectMemberRow[] | null | undefined) ?? [])
+        .filter((member) => !hidden.has(member.user_id ?? ""))
         .map((member) => {
           const user = Array.isArray(member.user) ? member.user[0] ?? null : member.user ?? null;
           return {

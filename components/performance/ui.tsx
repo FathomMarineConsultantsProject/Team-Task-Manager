@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { isValidElement, useState, type ReactNode } from "react";
 import Paged from "@/components/ui/Paged";
 
 export const TONES = {
@@ -46,10 +48,39 @@ export function Panel({ title, note, children }: { title: string; note?: ReactNo
   );
 }
 
-export function Table({ head, rows, empty }: { head: string[]; rows: ReactNode[][]; empty: string }) {
+/** The words in a cell, for filtering and for the downloaded file. */
+function textOf(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join("");
+  if (!isValidElement(node)) return "";
+  const props = node.props as { value?: string; defaultValue?: string | number; initial?: string; children?: ReactNode };
+  if (node.type === "select" || node.type === "input") return String(props.value ?? props.defaultValue ?? "");
+  return props.initial ?? textOf(props.children);
+}
+
+function download(name: string, lines: string[][]) {
+  // A leading = + - or @ would run as a formula in a spreadsheet.
+  const cell = (text: string) => `"${(/^[=+\-@]/.test(text) ? `'${text}` : text).replace(/"/g, '""')}"`;
+  const url = URL.createObjectURL(new Blob(["\ufeff" + lines.map((line) => line.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
+  const link = Object.assign(document.createElement("a"), { href: url, download: `${name}.csv` });
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+export function Table({ head, rows, empty, search = true }: { head: string[]; rows: ReactNode[][]; empty: string; search?: boolean }) {
+  const [filter, setFilter] = useState("");
   if (!rows.length) return <p className="text-sm text-slate-500">{empty}</p>;
+  const wanted = filter.trim().toLowerCase();
+  const found = wanted ? rows.filter((row) => row.map(textOf).join(" ").toLowerCase().includes(wanted)) : rows;
   return (
-    <Paged items={rows} size={25}>{(visible, more) => (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {search && rows.length > 8 ? (
+          <input type="search" aria-label="Filter rows" placeholder="Filter rows" value={filter} onChange={(e) => setFilter(e.target.value)} className="min-h-9 w-56 max-w-full rounded-lg border border-slate-200 px-2 text-sm text-slate-900" />
+        ) : <span />}
+        <button type="button" onClick={() => download(head[0] || "table", [head, ...found.map((row) => row.map(textOf))])} className="min-h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-900 hover:bg-slate-50">Download CSV</button>
+      </div>
+    <Paged items={found} size={25}>{(visible, more) => (
     <div className="max-h-[28rem] overflow-auto">
       <table className="w-full min-w-[560px] text-left text-sm">
         <thead className="sticky top-0 bg-white text-xs text-slate-500">
@@ -66,6 +97,7 @@ export function Table({ head, rows, empty }: { head: string[]; rows: ReactNode[]
       {more && <div className="mt-3">{more}</div>}
     </div>
     )}</Paged>
+    </div>
   );
 }
 

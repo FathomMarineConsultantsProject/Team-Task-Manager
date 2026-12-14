@@ -1,5 +1,6 @@
 "use client";
 
+import { getHiddenIds, isHiddenTask } from "@/lib/hiddenPeople";
 import Paged from "@/components/ui/Paged";
 import { fetchAllRows } from "@/lib/fetchAll";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -182,9 +183,18 @@ export default function SpreadsheetPage() {
         return { ...task, assignees };
       });
 
-      let next = enrichedTasks;
+      const hidden = await getHiddenIds();
+      const shown = enrichedTasks
+        .filter((t) => !isHiddenTask(hidden, [t.assigned_to, ...(t.assignees ?? []).map((u) => u.id)]))
+        .map((t) => ({
+          ...t,
+          assigned_user: t.assigned_to && hidden.has(t.assigned_to) ? null : t.assigned_user,
+          assignees: t.assignees?.filter((u) => !hidden.has(u.id)),
+        }));
+
+      let next = shown;
       if (!isAdminUser) {
-        next = enrichedTasks.filter((t) =>
+        next = shown.filter((t) =>
           t.assigned_to === currentUser.id ||
           t.assignees?.some(u => u.id === currentUser.id)
         );
@@ -218,7 +228,8 @@ export default function SpreadsheetPage() {
       }
 
       if (isMounted) {
-        setDirectoryUsers((data as DbUser[] | null | undefined) ?? []);
+        const hidden = await getHiddenIds();
+        setDirectoryUsers(((data as DbUser[] | null | undefined) ?? []).filter((user) => !hidden.has(user.id)));
       }
     };
 

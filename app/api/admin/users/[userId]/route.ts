@@ -1,5 +1,6 @@
 import { json, requireAdmin } from "@/lib/adminAuth";
 import { computeDeleteUserImpact } from "@/lib/adminUserDeletion";
+import { clearReports } from "@/lib/reportCache";
 
 type RouteContext = {
   params: Promise<{ userId: string }>;
@@ -10,6 +11,7 @@ type UpdatePayload = {
   email?: string;
   job_role?: string;
   system_role?: "user" | "admin";
+  hidden?: boolean;
 };
 
 const VALID_SYSTEM_ROLES = new Set(["user", "admin"]);
@@ -36,6 +38,16 @@ export async function PATCH(req: Request, { params }: RouteContext) {
 
   const body = (await req.json()) as UpdatePayload;
   const updates: Record<string, string | null> = {};
+
+  if (typeof body.hidden === "boolean") {
+    if (body.hidden && context.user.id === userId) {
+      return json({ error: "You cannot hide yourself." }, 400);
+    }
+    const { error } = await context.adminClient.auth.admin.updateUserById(userId, { app_metadata: { hidden: body.hidden } });
+    if (error) return json({ error: error.message }, 500);
+    clearReports();
+    return json({ hidden: body.hidden });
+  }
 
   if (typeof body.name === "string") {
     updates.name = body.name.trim() || null;

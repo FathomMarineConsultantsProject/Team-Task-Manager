@@ -15,7 +15,7 @@ interface BoardColumnProps {
   onColumnDrop: (columnId: ColumnId) => void;
   onTaskDragStart: (taskId: string, from: ColumnId, event: DragEvent<HTMLDivElement>) => void;
   onTaskDragEnd: () => void;
-  onRemoveTask: (taskId: string, column: ColumnId) => void;
+  onSendBack?: (taskId: string, from: ColumnId, reason: string) => void;
   onDeleteTask: (taskId: string, column: ColumnId) => Promise<void> | void;
   onEditTask?: (taskId: string, target?: "task" | "working-dates") => void;
   onOpenTaskDetails?: (taskId: string, column: ColumnId) => void;
@@ -89,7 +89,7 @@ export default function BoardColumn({
   onColumnDrop,
   onTaskDragStart,
   onTaskDragEnd,
-  onRemoveTask,
+  onSendBack,
   onDeleteTask,
   onEditTask,
   onOpenTaskDetails,
@@ -422,7 +422,7 @@ export default function BoardColumn({
             columnId={columnId}
             stageType={stageType}
             statusKey={statusKey}
-            onRemoveTask={onRemoveTask}
+            onSendBack={onSendBack}
             onDeleteTask={onDeleteTask}
             onEditTask={onEditTask}
             onOpenDetails={() => onOpenTaskDetails?.(task.id, columnId)}

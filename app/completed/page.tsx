@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAppData } from "@/components/providers/AppDataProvider";
 import { fetchAllRows } from "@/lib/fetchAll";
+import { getHiddenIds, isHiddenTask } from "@/lib/hiddenPeople";
 
 type Row = { id: string; title: string | null; project_id: string; assigned_to: string | null; completed_at: string | null; updated_at: string | null };
 
@@ -31,9 +32,14 @@ export default function CompletedPage() {
       supabase.from("users").select("id, name, email"),
     ]);
     if (tasks.error) return setError("Couldn't load completed tasks.");
-    setNames(new Map((users.data ?? []).map((u) => [u.id as string, (u.name ?? u.email) as string])));
     const when = (r: Row) => r.completed_at ?? r.updated_at ?? "";
-    setRows((tasks.data ?? []).sort((a, b) => when(b).localeCompare(when(a))));
+    const hidden = await getHiddenIds();
+    setNames(new Map((users.data ?? []).filter((u) => !hidden.has(u.id as string)).map((u) => [u.id as string, (u.name ?? u.email) as string])));
+    const extra = await fetchAllRows<{ task_id: string; user_id: string }>(() => supabase.from("task_assignees").select("task_id, user_id").order("id"));
+    const also = new Map<string, string[]>();
+    for (const a of extra.data ?? []) also.set(a.task_id, [...(also.get(a.task_id) ?? []), a.user_id]);
+    const visible = (tasks.data ?? []).filter((r) => !isHiddenTask(hidden, [r.assigned_to, ...(also.get(r.id) ?? [])]));
+    setRows(visible.sort((a, b) => when(b).localeCompare(when(a))));
   }, [supabase, idKey, hasLoadedProjects]);
 
   useEffect(() => {

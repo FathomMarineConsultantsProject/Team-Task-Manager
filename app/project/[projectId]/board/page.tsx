@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams, useParams } from "next/navigation";
 import { Plus, Users, ArrowLeft, ChevronDown, ChevronUp, Search, SlidersHorizontal, X, FileDown, MoreHorizontal, Crown, UserMinus, Loader2, Pencil, Trash2, GripVertical, Lock } from "lucide-react";
 import { useExportTasks } from "@/lib/useExportTasks";
 import BoardColumn from "@/components/board/BoardColumn";
@@ -24,6 +24,9 @@ import {
   type TaskReviewProgress,
 } from "@/components/board/types";
 import { useAppData } from "@/components/providers/AppDataProvider";
+import { getHiddenIds, isHiddenTask } from "@/lib/hiddenPeople";
+import { fetchByIds } from "@/lib/fetchAll";
+import { supabase as session } from "@/lib/supabaseClient";
 import CreateTaskAttachments from "@/components/tasks/CreateTaskAttachments";
 import type { PendingAttachment } from "@/components/tasks/CreateTaskAttachments";
 import { useTaskDetailsWorkflow } from "@/components/tasks/useTaskDetailsWorkflow";
@@ -625,12 +628,10 @@ function ColumnAppearanceFields({
   );
 }
 
-export default function ProjectBoardPage({
-  params,
-}: {
-  params: { projectId: string };
-}) {
-  const projectId = params?.projectId ?? "";
+export default function ProjectBoardPage() {
+  // Also shown at /dashboard/projects/[id], so the id has either name.
+  const route = useParams<{ projectId?: string; id?: string }>();
+  const projectId = route.projectId ?? route.id ?? "";
   const router = useRouter();
   const searchParams = useSearchParams();
   const deepLinkTaskId = searchParams?.get("taskId");
@@ -1576,7 +1577,8 @@ export default function ProjectBoardPage({
 
         if (isMounted) {
           setProject(projectData as DbProject);
-          setMembers(((membersData as unknown) as DbProjectMember[]) ?? []);
+          const hidden = await getHiddenIds();
+          setMembers((((membersData as unknown) as DbProjectMember[]) ?? []).filter((member) => !hidden.has(member.user_id)));
         }
       } catch (error) {
         console.error("Failed to load project details", error);
@@ -1831,7 +1833,8 @@ export default function ProjectBoardPage({
           )
           .eq("project_id", projectId);
 
-        setMembers(((updatedMembers as unknown) as DbProjectMember[]) ?? []);
+        const hidden = await getHiddenIds();
+        setMembers((((updatedMembers as unknown) as DbProjectMember[]) ?? []).filter((member) => !hidden.has(member.user_id)));
       } catch (error) {
         console.error("Failed to add member:", error);
         showBoardNotice(error instanceof Error ? error.message : "Failed to add member. Please try again.");
@@ -1892,7 +1895,8 @@ export default function ProjectBoardPage({
             )
             .eq("project_id", projectId);
 
-          setMembers(((updatedMembers as unknown) as DbProjectMember[]) ?? []);
+          const hidden = await getHiddenIds();
+        setMembers((((updatedMembers as unknown) as DbProjectMember[]) ?? []).filter((member) => !hidden.has(member.user_id)));
         }
 
         setReviewerSearch("");
@@ -2102,7 +2106,8 @@ export default function ProjectBoardPage({
       }
 
       if (isMounted) {
-        setDirectoryUsers(((data as DbUser[] | null | undefined) ?? []));
+        const hidden = await getHiddenIds();
+        setDirectoryUsers(((data as DbUser[] | null | undefined) ?? []).filter((user) => !hidden.has(user.id)));
       }
     };
 
@@ -2232,10 +2237,13 @@ export default function ProjectBoardPage({
       let assigneesMap: Record<string, { id: string; name: string | null; email: string | null }[]> = {};
       if (allTaskIds.length > 0) {
         try {
-          const { data: assigneesData } = await supabase
-            .from("task_assignees")
-            .select("task_id, user:users(id, name, email, avatar_url)")
-            .in("task_id", allTaskIds);
+          // In batches, so a large board does not make one over-long request.
+          const { data: assigneesData } = await fetchByIds(allTaskIds, (ids) =>
+            supabase
+              .from("task_assignees")
+              .select("task_id, user:users(id, name, email, avatar_url)")
+              .in("task_id", ids),
+          );
 
           if (assigneesData) {
             (assigneesData as any[]).forEach((row: any) => {
@@ -2249,13 +2257,15 @@ export default function ProjectBoardPage({
         }
       }
 
+      const hidden = await getHiddenIds();
       ((taskRows as DbTask[] | null | undefined) ?? []).forEach((row) => {
+        if (isHiddenTask(hidden, [row.assigned_to, ...(assigneesMap[row.id] ?? []).map((u) => u.id)])) return;
         const columnId = resolveTaskColumnId(row, fetchedColumns);
         const targetTasks = getColumnTasks(groupedColumns, columnId);
-        const assignee = row.assigned_to ? usersById[row.assigned_to] : undefined;
+        const assignee = row.assigned_to && !hidden.has(row.assigned_to) ? usersById[row.assigned_to] : undefined;
 
         // Build multi-assignee list: primary + additional (deduplicated)
-        const multiUsers = assigneesMap[row.id] ?? [];
+        const multiUsers = (assigneesMap[row.id] ?? []).filter((u) => !hidden.has(u.id));
         const primaryUser = assignee ? { id: assignee.id, name: assignee.name ?? null, email: assignee.email ?? null, avatar_url: assignee.avatar_url ?? null } : null;
         const assignees = [
           ...(primaryUser ? [primaryUser] : []),
@@ -2564,12 +2574,27 @@ export default function ProjectBoardPage({
     [onColumnDrop, projectColumns],
   );
 
-  const onRemoveTask = useCallback((taskId: string, column: ColumnId) => {
-    setColumns((current) => ({
-      ...current,
-      [column]: getColumnTasks(current, column).filter((task) => task.id !== taskId),
-    }));
-  }, []);
+  // Back to the first "in progress" column, with the reason kept for Quality and rework.
+  const onSendBack = useCallback(
+    async (taskId: string, from: ColumnId, reason: string) => {
+      const column =
+        projectColumns.find((item) => item.status_key === "in_progress") ??
+        projectColumns.find((item) => item.stage_type === "in_progress");
+      if (!column) {
+        showBoardNotice("This board has no In Progress column.", "Unable to send back");
+        return;
+      }
+      onColumnDrop(column.id, { taskId, from });
+      const { data } = await session.auth.getSession();
+      const response = await fetch(`/api/tasks/${taskId}/rework-reason`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${data.session?.access_token ?? ""}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
+      if (!response.ok) showBoardNotice("The reason could not be saved.", "Send back");
+    },
+    [onColumnDrop, projectColumns],
+  );
 
   const onDeleteTask = useCallback(
     async (taskId: string, column: ColumnId) => {
@@ -3611,7 +3636,7 @@ export default function ProjectBoardPage({
                 onColumnDrop={onColumnDrop}
                 onTaskDragStart={onTaskDragStart}
                 onTaskDragEnd={onTaskDragEnd}
-                onRemoveTask={onRemoveTask}
+                onSendBack={onSendBack}
                 onDeleteTask={onDeleteTask}
                 onEditTask={handleEditTask}
                 onOpenTaskDetails={handleOpenTaskDetails}

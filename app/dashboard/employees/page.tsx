@@ -3,6 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAppData } from "@/components/providers/AppDataProvider";
+import { getHiddenIds } from "@/lib/hiddenPeople";
+import { normalizeStatus } from "@/lib/statusConfig";
+import { getWorkflowStatusLabel } from "@/lib/taskReportingStage";
+import { isFmcTeam, isMonitoringAccount, jobTitle } from "@/lib/team";
+import { FmcSwitch, useFmcOnly } from "@/components/ui/FmcSwitch";
 
 type UserRow = {
   id: string;
@@ -40,8 +45,12 @@ type EnrichedUpdate = {
   createdAt: string;
 };
 
-type RoleRow = {
-  job_role: string | null;
+type MoveRow = {
+  id: string;
+  from_status: string | null;
+  to_status: string;
+  created_at: string;
+  task: { title: string | null; project_id: string; project: { name: string | null } | null } | null;
 };
 
 export default function EmployeesPage() {
@@ -52,8 +61,10 @@ export default function EmployeesPage() {
   const [tasksById, setTasksById] = useState<Record<string, TaskRow>>({});
   const [projectsById, setProjectsById] = useState<Record<string, ProjectRow>>({});
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
-  const [roleOptions, setRoleOptions] = useState<string[]>(["All"]);
+  const [moves, setMoves] = useState<{ userId: string; rows: MoveRow[] } | null>(null);
+  const fmcOnly = useFmcOnly();
   const [selectedRole, setSelectedRole] = useState<string>("All");
+  const [search, setSearch] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -69,10 +80,9 @@ export default function EmployeesPage() {
       setIsLoading(true);
 
       try {
-        const [usersResponse, updatesResponse, rolesResponse] = await Promise.all([
+        const [usersResponse, updatesResponse] = await Promise.all([
           supabase.from("users").select("id, name, email, system_role, job_role").order("name", { ascending: true }),
           supabase.from("task_updates").select("id, task_id, project_id, user_id, content, created_at").order("created_at", { ascending: false }),
-          supabase.from("users").select("job_role").not("job_role", "is", null),
         ]);
 
         if (usersResponse.error) {
@@ -83,11 +93,8 @@ export default function EmployeesPage() {
           throw updatesResponse.error;
         }
 
-        if (rolesResponse.error) {
-          throw rolesResponse.error;
-        }
-
-        const userRows = (usersResponse.data as UserRow[] | null | undefined) ?? [];
+        const hidden = await getHiddenIds();
+        const userRows = ((usersResponse.data as UserRow[] | null | undefined) ?? []).filter((user) => !hidden.has(user.id));
         const updateRows = (updatesResponse.data as UpdateRow[] | null | undefined) ?? [];
         const taskIds = Array.from(new Set(updateRows.map((update) => update.task_id)));
         const projectIds = Array.from(new Set(updateRows.map((update) => update.project_id)));
@@ -126,21 +133,10 @@ export default function EmployeesPage() {
           return;
         }
 
-        const visibleUsers = userRows.filter((user) => user.id !== profile?.id);
-        const dynamicRoles = Array.from(
-          new Set(
-            (((rolesResponse.data as RoleRow[] | null | undefined) ?? [])
-              .map((row) => row.job_role?.trim())
-              .filter((role): role is string => Boolean(role && role.toLowerCase() !== "super_admin"))),
-          ),
-        ).sort((left, right) => left.localeCompare(right));
-
-        setUsers(visibleUsers);
-        setRoleOptions(["All", ...dynamicRoles]);
+        setUsers(userRows.filter((user) => !isMonitoringAccount(user.job_role)));
         setUpdates(updateRows);
         setTasksById(taskMap);
         setProjectsById(projectMap);
-        setSelectedUserId((current) => current ?? visibleUsers[0]?.id ?? null);
         setErrorMessage(null);
       } catch (loadError) {
         console.error("Failed to load employees", loadError);
@@ -165,13 +161,44 @@ export default function EmployeesPage() {
     };
   }, [isAdmin, profile?.id]);
 
-  const filteredUsers = useMemo(() => {
-    if (selectedRole === "All") {
-      return users;
-    }
+  // Status changes are read for one person at a time.
+  useEffect(() => {
+    if (!selectedUserId || !isAdmin) return;
+    let current = true;
+    void supabase
+      .from("task_logs")
+      .select("id, from_status, to_status, created_at, task:tasks(title, project_id, project:projects(name))")
+      .eq("user_id", selectedUserId)
+      .not("to_status", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(100)
+      .then(({ data, error }) => {
+        if (error) console.error("Failed to load status changes", error);
+        if (current) setMoves({ userId: selectedUserId, rows: (data ?? []) as unknown as MoveRow[] });
+      });
+    return () => {
+      current = false;
+    };
+  }, [isAdmin, selectedUserId]);
 
-    return users.filter((user) => (user.job_role ?? "").toLowerCase() === selectedRole.toLowerCase());
-  }, [selectedRole, users]);
+  const teamUsers = useMemo(() => (fmcOnly ? users.filter(isFmcTeam) : users), [fmcOnly, users]);
+
+  // "HR Lead" and "HR LEAD" are one role.
+  const roleOptions = useMemo(() => {
+    const titles = new Map(teamUsers.map((user) => [jobTitle(user.job_role).toLowerCase(), jobTitle(user.job_role)]));
+    titles.delete("");
+    return ["All", ...[...titles.values()].sort((left, right) => left.localeCompare(right))];
+  }, [teamUsers]);
+  const role = roleOptions.includes(selectedRole) ? selectedRole : "All";
+
+  const filteredUsers = useMemo(() => {
+    const text = search.trim().toLowerCase();
+    return teamUsers.filter(
+      (user) =>
+        (role === "All" || jobTitle(user.job_role).toLowerCase() === role.toLowerCase()) &&
+        `${user.name ?? ""} ${user.email ?? ""} ${user.job_role ?? ""}`.toLowerCase().includes(text),
+    );
+  }, [search, role, teamUsers]);
 
   useEffect(() => {
     if (!selectedUserId) {
@@ -184,6 +211,13 @@ export default function EmployeesPage() {
     }
   }, [filteredUsers, selectedUserId]);
 
+  // Open on your own updates.
+  useEffect(() => {
+    if (!selectedUserId && filteredUsers.length > 0) {
+      setSelectedUserId((filteredUsers.find((user) => user.id === profile?.id) ?? filteredUsers[0]).id);
+    }
+  }, [filteredUsers, profile?.id, selectedUserId]);
+
   const selectedUser = useMemo(() => filteredUsers.find((user) => user.id === selectedUserId) ?? null, [filteredUsers, selectedUserId]);
 
   const selectedUpdates = useMemo<EnrichedUpdate[]>(() => {
@@ -191,7 +225,22 @@ export default function EmployeesPage() {
       return [];
     }
 
-    return updates
+    const changes = (moves?.userId === selectedUserId ? moves.rows : []).flatMap((move) =>
+      move.task
+        ? [{
+            id: move.id,
+            projectId: move.task.project_id,
+            projectName: move.task.project?.name ?? "Untitled project",
+            taskName: move.task.title ?? "Untitled task",
+            content: move.from_status
+              ? `Moved from ${getWorkflowStatusLabel(normalizeStatus(move.from_status))} to ${getWorkflowStatusLabel(normalizeStatus(move.to_status))}`
+              : `Added as ${getWorkflowStatusLabel(normalizeStatus(move.to_status))}`,
+            createdAt: move.created_at,
+          }]
+        : [],
+    );
+
+    const written = updates
       .filter((update) => update.user_id === selectedUserId)
       .map((update) => ({
         id: update.id,
@@ -201,7 +250,9 @@ export default function EmployeesPage() {
         content: update.content,
         createdAt: update.created_at,
       }));
-  }, [projectsById, selectedUserId, tasksById, updates]);
+
+    return [...written, ...changes];
+  }, [moves, projectsById, selectedUserId, tasksById, updates]);
 
   const updatesByProject = useMemo(() => {
     return selectedUpdates.reduce<Record<string, EnrichedUpdate[]>>((acc, update) => {
@@ -241,13 +292,22 @@ export default function EmployeesPage() {
         <h1 className="text-2xl font-semibold text-slate-900">Team updates</h1>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <input
+          type="search"
+          aria-label="Search people"
+          placeholder="Search name or role"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          className="w-64 max-w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-slate-300 focus:outline-none"
+        />
+        <FmcSwitch />
         <label htmlFor="employee-role-filter" className="text-sm font-medium text-slate-600">
           Role
         </label>
         <select
           id="employee-role-filter"
-          value={selectedRole}
+          value={role}
           onChange={(event) => setSelectedRole(event.target.value)}
           className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-slate-300 focus:outline-none"
         >
@@ -292,7 +352,7 @@ export default function EmployeesPage() {
                         "truncate text-xs",
                         active ? "text-slate-300" : "text-slate-400",
                       ].join(" ")}>
-                        {user.job_role ?? user.system_role ?? "User"}
+                        {jobTitle(user.job_role) || user.system_role || "User"}
                       </p>
                     </div>
                   </button>
@@ -300,7 +360,7 @@ export default function EmployeesPage() {
               })}
               {filteredUsers.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-3 py-5 text-sm text-slate-500">
-                  No employees found for this role.
+                  No employees match.
                 </div>
               ) : null}
             </div>

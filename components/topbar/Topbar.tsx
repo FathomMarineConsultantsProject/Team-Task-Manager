@@ -1,5 +1,6 @@
 "use client";
 
+import { clearHiddenIds } from "@/lib/hiddenPeople";
 import { LogOut, Menu, MoreHorizontal, UserCog } from "lucide-react";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -15,6 +16,7 @@ type ManagedUser = {
   name: string | null;
   email: string | null;
   job_role: string | null;
+  hidden?: boolean;
   system_role: string | null;
   avatar_url: string | null;
   created_at?: string | null;
@@ -217,6 +219,26 @@ export default function Topbar({ leadingContent, isNavOpen, onMenuClick }: Topba
       setIsCreating(false);
     }
   }, [fetchWithAuth, loadManagedUsers, newUser, resetForm]);
+
+  const toggleHidden = useCallback(async (user: ManagedUser) => {
+    setOpenActionUserId(null);
+    setManageUsersError(null);
+    setManageUsersSuccess(null);
+    try {
+      const res = await fetchWithAuth(`/api/admin/users/${user.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ hidden: !user.hidden }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Couldn't change this person.");
+      clearHiddenIds();
+      await loadManagedUsers();
+      setManageUsersSuccess(`${user.name ?? user.email} is ${user.hidden ? "shown again" : "hidden"}. Reload the page to see it everywhere.`);
+    } catch (error) {
+      setManageUsersError(error instanceof Error ? error.message : "Couldn't change this person.");
+    }
+  }, [fetchWithAuth, loadManagedUsers]);
 
   const startEditingUser = useCallback((user: ManagedUser) => {
     setEditingUser(user);
@@ -533,6 +555,7 @@ export default function Topbar({ leadingContent, isNavOpen, onMenuClick }: Topba
                         >
                           <div className="min-w-0">
                             <p className="truncate font-semibold text-slate-900">{managedUser.name ?? "Unnamed user"}</p>
+                            {managedUser.hidden ? <span className="text-xs font-medium text-slate-500">Hidden</span> : null}
                           </div>
                           <p className="truncate text-slate-600">{managedUser.email ?? "No email"}</p>
                           <p className="truncate text-slate-600">{managedUser.job_role || "Not set"}</p>
@@ -569,6 +592,15 @@ export default function Topbar({ leadingContent, isNavOpen, onMenuClick }: Topba
                                 >
                                   Edit details
                                 </button>
+                                {managedUser.id !== currentUserId ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => void toggleHidden(managedUser)}
+                                    className="block w-full px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                  >
+                                    {managedUser.hidden ? "Show their data again" : "Hide their data"}
+                                  </button>
+                                ) : null}
                                 {canDeleteManagedUser ? (
                                   <button
                                     type="button"

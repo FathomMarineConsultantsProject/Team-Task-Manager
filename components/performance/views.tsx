@@ -5,7 +5,13 @@ import { useState, type ReactNode } from "react";
 import type { Report } from "@/lib/performance";
 import { getWorkflowStatusLabel } from "@/lib/taskReportingStage";
 import { normalizeStatus } from "@/lib/statusConfig";
+import { REWORK_REASONS } from "@/lib/reworkReasons";
 import { Bars, Chip, Panel, Stats, Table, type Tone } from "./ui";
+import { COLOURS, Columns, Donut, PALETTE, Pareto } from "./charts";
+import {
+  Benchmarks, CapacityCharts, Decisions, escalation, Finances, FlowChart, Forecasts, Meetings, ProjectCharts, RaiseBlocker, TeamCharts,
+} from "./extra";
+import { BlockerVisuals, CommandVisuals, EarnedValue, HoursVisuals, QualityVisuals, TeamVisuals, WorkflowVisuals } from "./visuals";
 
 export type Save = (body: Record<string, unknown>) => Promise<void>;
 type Props = { r: Report; save: Save };
@@ -13,10 +19,6 @@ type Props = { r: Report; save: Save };
 const HEALTH: Record<string, Tone> = { Green: "green", Amber: "amber", Red: "red" };
 const STAGE_TONE: Record<string, Tone> = { todo: "grey", in_progress: "amber", draft_review: "teal", in_review: "violet", done: "green" };
 const CYCLE: Tone[] = ["blue", "violet", "teal", "amber", "pink", "green"];
-const REASONS = [
-  "Incorrect technical understanding", "Incomplete instructions", "Modelling error", "Animation error",
-  "Programming defect", "Missing quality check", "Incorrect reference material", "Approved client scope change",
-];
 
 const stage = (status: string) => getWorkflowStatusLabel(normalizeStatus(status));
 const pct = (value: number | null) => (value === null ? "–" : `${value}%`);
@@ -27,7 +29,13 @@ const taskLink = (t: { projectId: string; title: string }) => (
 const field = "min-h-9 rounded-lg border border-slate-200 px-2 text-sm text-slate-900";
 const button = "min-h-9 rounded-lg bg-slate-900 px-3 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50";
 
+const matches = (text: string, ...values: string[]) => values.join(" ").toLowerCase().includes(text.trim().toLowerCase());
+const PersonSearch = ({ value, onChange }: { value: string; onChange: (value: string) => void }) => (
+  <input type="search" aria-label="Search people" placeholder="Search name or role" value={value} onChange={(e) => onChange(e.target.value)} className={`${field} w-64 max-w-full`} />
+);
+
 function Today({ r }: Props) {
+  const [search, setSearch] = useState("");
   const active = r.people.filter((p) => p.today.finished.length || p.today.moved || p.today.updates || p.today.working.length || p.today.inReview.length || p.today.checklist);
   const moved = active.filter((p) => p.today.finished.length || p.today.moved || p.today.updates);
   const quiet = r.people.filter((p) => p.open && !moved.includes(p));
@@ -41,11 +49,14 @@ function Today({ r }: Props) {
           { label: "Hours tracked today", value: r.totals.hours, tone: "violet" },
         ]}
       />
+      <PersonSearch value={search} onChange={setSearch} />
       <Panel title="What each person has done today">
         <Table
+          search={false}
           head={["Person", "Finished", "Working on", "In review", "Status changes", "Updates", "Hours", "Checklist"]}
           empty="No activity yet today."
           rows={active
+            .filter((p) => matches(search, p.name, p.department))
             .sort((a, b) => b.today.finished.length - a.today.finished.length || b.today.moved - a.today.moved)
             .map((p) => [
               <span key="n" className="font-semibold text-slate-900">{p.name}</span>,
@@ -68,14 +79,30 @@ function Today({ r }: Props) {
   );
 }
 
-function Command({ r }: Props) {
+/** "4 more than the period before" */
+const change = (now: number | null, before: number | null | undefined, unit = "") =>
+  now === null || before === null || before === undefined ? undefined
+    : now === before ? "Same as the period before"
+      : `${Math.abs(now - before)}${unit} ${now > before ? "more" : "less"} than the period before`;
+
+function Command({ r, save }: Props) {
   const t = r.totals;
+  const needed = [
+    ...r.waiting.slice(0, 8).map((w) => [`Review ${w.title}`, w.project, `Waiting ${w.days} days`]),
+    ...r.projects.filter((p) => p.health === "Red").slice(0, 8).map((p) => [`Recovery plan for ${p.name}`, p.name, `${p.late} overdue`]),
+    ...r.blockers.filter((b) => b.days >= 7).slice(0, 8).map((b) => [`Unblock ${b.title}`, b.project, `${b.waitingFor}, ${b.days} days`]),
+  ];
+  const targets = [
+    { label: "Finished on time", actual: t.onTime, target: 90, ok: (t.onTime ?? 0) >= 90 },
+    { label: "Rework rate", actual: t.reworkRate, target: 5, ok: (t.reworkRate ?? 0) <= 5 },
+    { label: "Efficiency", actual: t.efficiency, target: 100, ok: (t.efficiency ?? 0) >= 100 },
+  ];
   return (
     <>
       <Stats
         items={[
-          { label: "Tasks finished", value: t.completed, tone: "green" },
-          { label: "Finished on time", value: pct(t.onTime), tone: "blue" },
+          { label: "Tasks finished", value: t.completed, tone: "green", note: change(t.completed, r.previous?.completed) },
+          { label: "Finished on time", value: pct(t.onTime), tone: "blue", note: change(t.onTime, r.previous?.onTime, " points") },
           { label: "Overdue now", value: t.overdue, tone: "red" },
           { label: "Hours tracked", value: t.hours, tone: "violet" },
           { label: "Rework rate", value: pct(t.reworkRate), tone: "amber", note: "Finished tasks that were sent back" },
@@ -84,14 +111,19 @@ function Command({ r }: Props) {
           { label: "Efficiency", value: pct(t.efficiency), tone: "teal", note: t.estimatedTasks ? `${t.estimatedTasks} estimated tasks` : "Add estimates in Setup" },
         ]}
       />
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Panel title="Tasks finished per week">
-          <Bars rows={r.weeks.map((w) => ({ label: `Week of ${w.week}`, value: w.done, tone: "blue" }))} />
-        </Panel>
-        <Panel title="Where all tasks stand">
-          <Bars rows={r.byStatus.map((s) => ({ label: stage(s.key), value: s.count, tone: STAGE_TONE[s.key] }))} />
-        </Panel>
-      </div>
+      <Panel title="Tasks finished per week">
+        <Columns x="week" label="Tasks finished in each of the last eight weeks" data={r.weeks} series={[{ key: "done", name: "Finished", colour: COLOURS.blue }]} />
+      </Panel>
+      <CommandVisuals r={r} />
+      <Panel title="Against targets">
+        <Table head={["Measure", "Now", "Target", "Reading"]} empty=""
+          rows={targets.map((m) => [m.label, pct(m.actual), pct(m.target), m.actual === null ? "No data" : <Chip key="r" tone={m.ok ? "green" : "red"}>{m.ok ? "On target" : "Off target"}</Chip>])} />
+      </Panel>
+      <Panel title="Needs your decision" note="Work waiting in review, projects in the red and blockers older than a week.">
+        <Table head={["Decision", "Project", "Why"]} empty="Nothing is waiting on you." rows={needed} />
+      </Panel>
+      <FlowChart r={r} />
+      <Decisions r={r} save={save} />
       <Panel title="Projects needing attention" note="Red and amber projects, most overdue first.">
         <Table
           head={["Project", "Health", "Done", "Overdue", "Forecast finish"]}
@@ -106,6 +138,7 @@ function Command({ r }: Props) {
 }
 
 function Team({ r }: Props) {
+  const [search, setSearch] = useState("");
   const people = [...r.people].sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
   const departments = [...new Set(people.map((p) => p.department))].map((name) => {
     const list = people.filter((p) => p.department === name);
@@ -120,14 +153,18 @@ function Team({ r }: Props) {
   }).sort((a, b) => b.done - a.done);
   return (
     <>
+      <TeamVisuals r={r} />
+      <TeamCharts r={r} />
+      <PersonSearch value={search} onChange={setSearch} />
       <Panel
         title="Compared with peers"
         note="Score: on-time finishing 40%, approved first time 35%, volume against the busiest person in the same department 25%. Needs 3 finished tasks with dates."
       >
         <Table
+          search={false}
           head={["Person", "Department", "Score", "Finished", "On time", "First time", "Sent back", "Overdue", "Hours", "Cost of lost hours"]}
           empty="No activity in this period."
-          rows={people.map((p) => [
+          rows={people.filter((p) => matches(search, p.name, p.department)).map((p) => [
             <span key="n" className="font-semibold text-slate-900">{p.name}</span>,
             p.department,
             p.score === null ? <span className="text-slate-500">Too few</span> : <Chip tone={p.score >= 75 ? "green" : p.score >= 50 ? "amber" : "red"}>{p.score}</Chip>,
@@ -146,8 +183,11 @@ function Team({ r }: Props) {
   );
 }
 
-function Projects({ r }: Props) {
+function Projects({ r, save }: Props) {
   return (
+    <>
+    <ProjectCharts r={r} />
+    <EarnedValue r={r} />
     <Panel
       title="Progress and forecast"
       note="Planned is the share of the project's time that has passed. The forecast uses the last four weeks of finished tasks."
@@ -167,6 +207,8 @@ function Projects({ r }: Props) {
         ])}
       />
     </Panel>
+    <Finances r={r} save={save} />
+    </>
   );
 }
 
@@ -182,14 +224,10 @@ function Hours({ r }: Props) {
           { label: "Efficiency", value: pct(r.totals.efficiency), tone: "teal", note: "Estimated hours ÷ actual hours" },
         ]}
       />
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Panel title="Hours by person" note="Time tasks spent in progress, not a timesheet. When someone has several running at once the time is split between them, so these differ from the man-hours reports.">
-          <Bars unit=" h" rows={people.slice(0, 15).map((p, i) => ({ label: p.name, value: p.hours, tone: CYCLE[i % CYCLE.length] }))} />
-        </Panel>
-        <Panel title="Hours by project">
-          <Bars unit=" h" rows={r.projects.filter((p) => p.hours).sort((a, b) => b.hours - a.hours).slice(0, 15).map((p, i) => ({ label: p.name, value: p.hours, tone: CYCLE[i % CYCLE.length] }))} />
-        </Panel>
-      </div>
+      <Panel title="Hours by person" note="Time tasks spent in progress, not a timesheet. When someone has several running at once the time is split between them, so these differ from the man-hours reports.">
+        <Bars unit=" h" rows={people.slice(0, 15).map((p, i) => ({ label: p.name, value: p.hours, tone: CYCLE[i % CYCLE.length] }))} />
+      </Panel>
+      <HoursVisuals r={r} />
       <Panel title="Cost of lost hours" note={r.hourlyCost === null ? "Add the average hourly cost in Setup to see money." : `At ₹${r.hourlyCost.toLocaleString("en-IN")} an hour.`}>
         <Table
           head={["Person", "Lost hours", "Tracked hours", "Cost"]}
@@ -214,8 +252,9 @@ function Quality({ r, save }: Props) {
           { label: "Finished on time", value: pct(r.totals.onTime), tone: "blue" },
         ]}
       />
-      <Panel title="Rework by cause">
-        <Bars rows={[...counts].sort((a, b) => b[1] - a[1]).map(([label, value], i) => ({ label, value, tone: CYCLE[i % CYCLE.length] }))} />
+      <QualityVisuals r={r} />
+      <Panel title="Rework by cause" note="The line shows the running share, so the few causes behind most rework stand out.">
+        {counts.size ? <Pareto label="Rework by cause" data={[...counts].map(([name, value]) => ({ name, value }))} /> : <p className="text-sm text-slate-500">Nothing was sent back in this period.</p>}
       </Panel>
       <Panel title="Tasks sent back" note="Choose a reason to see the causes above.">
         <Table
@@ -225,7 +264,7 @@ function Quality({ r, save }: Props) {
             row.date, taskLink(row), row.project, row.who, stage(row.from), stage(row.to),
             <select key="s" aria-label={`Reason ${row.title} was sent back`} className={field} value={row.reason} onChange={(e) => void save({ action: "reworkReason", taskId: row.taskId, value: e.target.value })}>
               <option value="">Choose a reason</option>
-              {REASONS.map((reason) => <option key={reason}>{reason}</option>)}
+              {REWORK_REASONS.map((reason) => <option key={reason}>{reason}</option>)}
             </select>,
           ])}
         />
@@ -234,7 +273,7 @@ function Quality({ r, save }: Props) {
   );
 }
 
-function Blockers({ r }: Props) {
+function Blockers({ r, save }: Props) {
   return (
     <>
       <Stats
@@ -245,9 +284,19 @@ function Blockers({ r }: Props) {
           { label: "Timers left running", value: r.stuck.length, tone: "amber", note: "3 days or more, check these" },
         ]}
       />
+      <BlockerVisuals r={r} />
+      <RaiseBlocker r={r} save={save} />
       <Panel title="Waiting on input">
-        <Table head={["Waiting for", "Task", "Project", "Who", "Days", "Needed by"]} empty="Nothing is waiting on input."
-          rows={r.blockers.map((b) => [b.waitingFor, taskLink(b), b.project, b.who, b.days, b.due ?? "–"])} />
+        <Table head={["Waiting for", "Task", "Project", "Who", "Days", "Needed by", "Escalate to", "Owner", "Action"]} empty="Nothing is waiting on input."
+          rows={r.blockers.map((b) => [
+            b.waitingFor, taskLink(b), b.project, b.who, b.days, b.due ?? "–",
+            <Chip key="e" tone={b.days >= 14 ? "red" : b.days >= 3 ? "amber" : "grey"}>{escalation(b.days)}</Chip>,
+            <select key="o" aria-label={`Owner of ${b.waitingFor}`} className={field} value={b.ownerId} onChange={(e) => void save({ action: "blockerOwner", id: b.id, userId: e.target.value })}>
+              <option value="">Nobody</option>
+              {r.users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+            </select>,
+            <button key="x" type="button" className="text-sm font-semibold text-emerald-700" onClick={() => void save({ action: "resolveBlocker", id: b.id })}>Resolve</button>,
+          ])} />
       </Panel>
       <Panel title="Delays">
         <Table head={["Task", "Project", "Who", "Stage", "Days late"]} empty="Nothing is overdue."
@@ -268,22 +317,26 @@ function Blockers({ r }: Props) {
 function Workflow({ r }: Props) {
   return (
     <>
+      <FlowChart r={r} />
+      <WorkflowVisuals r={r} />
       <Panel title="Average days spent in each stage" note="From status changes that happened in this period. Calendar days.">
         <Bars unit=" d" rows={r.stages.map((s) => ({ label: stage(s.key), value: s.days, tone: STAGE_TONE[s.key] }))} />
       </Panel>
       <Panel title="Tasks finished per week">
-        <Bars rows={r.weeks.map((w) => ({ label: `Week of ${w.week}`, value: w.done, tone: "teal" }))} />
+        <Columns x="week" label="Tasks finished in each of the last eight weeks" data={r.weeks} series={[{ key: "done", name: "Finished", colour: "#14b8a6" }]} />
       </Panel>
       <Panel title="Where all tasks stand now">
-        <Bars rows={r.byStatus.map((s) => ({ label: stage(s.key), value: s.count, tone: STAGE_TONE[s.key] }))} />
+        <Donut label="Tasks by stage" data={r.byStatus.map((s, i) => ({ name: stage(s.key), value: s.count, colour: PALETTE[i] }))} />
       </Panel>
     </>
   );
 }
 
-function Capacity({ r }: Props) {
+function Capacity({ r, save }: Props) {
   const people = r.people.filter((p) => p.open).sort((a, b) => b.capacity.busiest - a.capacity.busiest);
   return (
+    <>
+    <CapacityCharts r={r} />
     <Panel title="Next two weeks" note="From the working dates chosen on open tasks, less weekends, leave and holidays.">
       <Table
         head={["Person", "Open tasks", "Days available", "Days planned", "Most tasks on one day", "Reading"]}
@@ -296,6 +349,8 @@ function Capacity({ r }: Props) {
         ])}
       />
     </Panel>
+    <Decisions r={r} save={save} />
+    </>
   );
 }
 
@@ -328,7 +383,7 @@ function Setup({ r, save }: Props) {
         <Table head={["Person", "Job title", "Department"]} empty="No people."
           rows={r.users.map((u) => [u.name, u.jobRole || "–", <Commit key={u.id} label={`Department of ${u.name}`} type="text" initial={u.department} onSave={(value) => save({ action: "department", userId: u.id, value })} />])} />
       </Panel>
-      <Panel title="Estimated hours" note="Open tasks that have been started. Efficiency counts a task once it is finished.">
+      <Panel title="Estimated hours" note="Optional. Only the Efficiency figure uses these: estimated hours against the hours actually worked, once a task is finished.">
         <Table head={["Task", "Project", "Who", "Estimate in hours"]} empty="No started tasks."
           rows={r.estimates.map((t) => [taskLink(t), t.project, t.who, <Commit key={t.taskId} label={`Estimate for ${t.title}`} type="number" initial={t.hours === null ? "" : String(t.hours)} onSave={(value) => save({ action: "estimate", taskId: t.taskId, value })} />])} />
       </Panel>
@@ -368,5 +423,8 @@ export const VIEWS: Record<string, { title: string; period: boolean; render: (pr
   blockers: { title: "Blockers and delays", period: false, render: (p) => <Blockers {...p} /> },
   workflow: { title: "Workflow", period: true, render: (p) => <Workflow {...p} /> },
   capacity: { title: "Capacity", period: false, render: (p) => <Capacity {...p} /> },
+  benchmarks: { title: "Benchmarks", period: true, render: (p) => <Benchmarks {...p} /> },
+  forecasts: { title: "Forecasts", period: false, render: (p) => <Forecasts {...p} /> },
+  meetings: { title: "Meetings", period: false, render: (p) => <Meetings {...p} /> },
   setup: { title: "Setup", period: false, render: (p) => <Setup {...p} /> },
 };

@@ -10,9 +10,10 @@ export async function GET(req: Request) {
   const context = await requireSuperAdmin(req);
   if (context instanceof Response) return context;
 
-  const asked = new URL(req.url).searchParams.get("period") as Period;
+  const query = new URL(req.url).searchParams;
+  const asked = query.get("period") as Period;
   try {
-    return json(await getReport(context.adminClient, PERIODS.includes(asked) ? asked : "month", new URL(req.url).searchParams.has("fresh")));
+    return json(await getReport(context.adminClient, PERIODS.includes(asked) ? asked : "month", query.has("fresh"), query.get("team") === "fmc"));
   } catch (error) {
     console.error("Performance report failed", error);
     return json({ error: error instanceof Error ? error.message : "Could not build the report." }, 500);
@@ -32,6 +33,8 @@ export async function POST(req: Request) {
     const value = Number(body[key]);
     return Number.isFinite(value) && value > 0 && value < 1e9 ? value : null;
   };
+
+  const date = (key: string) => (isDateOnly(text(key)) ? text(key) : null);
 
   let result: { error: { message: string } | null } | null = null;
   switch (body.action) {
@@ -59,6 +62,53 @@ export async function POST(req: Request) {
     case "addDayOff":
       if (!isDateOnly(text("day"))) break;
       result = await db.from("days_off").insert({ day: text("day"), user_id: id("userId") || null });
+      break;
+    case "addDecision":
+      if (!text("title")) break;
+      result = await db.from("decisions").insert({ title: text("title"), owner_id: id("userId") || null, due: date("due") });
+      break;
+    case "decisionDone":
+      if (!id("id")) break;
+      result = await db.from("decisions").update({ done: body.done === true }).eq("id", id("id"));
+      break;
+    case "addMeeting":
+      if (!text("title") || !date("day")) break;
+      result = await db.from("meetings").insert({
+        title: text("title"), held_on: date("day"), notes: typeof body.notes === "string" ? body.notes.trim().slice(0, 5000) : "",
+      });
+      break;
+    case "addAction":
+      if (!id("meetingId") || !text("title")) break;
+      result = await db.from("meeting_actions").insert({ meeting_id: id("meetingId"), title: text("title"), owner_id: id("userId") || null, due: date("due") });
+      break;
+    case "actionDone":
+      if (!id("id")) break;
+      result = await db.from("meeting_actions").update({ done: body.done === true }).eq("id", id("id"));
+      break;
+    case "finance":
+      if (!id("projectId") || !["contract_value", "budget_hours"].includes(text("field"))) break;
+      result = await db.from("project_finances").upsert({ project_id: id("projectId"), [text("field")]: number("value") }, { onConflict: "project_id" });
+      break;
+    case "raiseBlocker": {
+      if (!id("taskId") || !text("title")) break;
+      const task = await db.from("tasks").select("project_id").eq("id", id("taskId")).maybeSingle();
+      if (!task.data) break;
+      result = await db.from("task_dependencies").insert({
+        task_id: id("taskId"), project_id: task.data.project_id, title: text("title"), status: "pending", created_by: context.user.id, due_at: date("due"),
+      });
+      break;
+    }
+    case "blockerOwner":
+      if (!id("id")) break;
+      result = id("userId")
+        ? await db.from("blocker_owners").upsert({ dependency_id: id("id"), owner_id: id("userId") })
+        : await db.from("blocker_owners").delete().eq("dependency_id", id("id"));
+      break;
+    case "resolveBlocker":
+      if (!id("id")) break;
+      result = await db.from("task_dependencies")
+        .update({ status: "resolved", resolved_by: context.user.id, resolved_at: new Date().toISOString() })
+        .eq("id", id("id"));
       break;
     case "removeDayOff":
       if (!id("id")) break;

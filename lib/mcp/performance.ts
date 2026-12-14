@@ -27,12 +27,13 @@ export function registerPerformanceTools(server: McpServer, context: Context) {
       inputSchema: {
         period: z.enum(PERIODS).default("month"),
         person: z.string().max(100).optional().describe("Part of a name, to get one person with their overdue tasks."),
+        fmc_team_only: z.boolean().default(false).describe("Only our own company's people, leaving out partner companies."),
       },
       annotations: { readOnlyHint: true },
     },
-    async ({ period, person }) => {
+    async ({ period, person, fmc_team_only }) => {
       if (!(await isSuperAdmin(context.admin, context.user.id))) throw new Error("Only a super admin can see how people are doing.");
-      const report = await getReport(context.admin, period);
+      const report = await getReport(context.admin, period, false, fmc_team_only);
       const wanted = person?.trim().toLowerCase();
       const people = report.people
         .filter((p) => !wanted || p.name.toLowerCase().includes(wanted))
@@ -59,7 +60,7 @@ export function registerPerformanceTools(server: McpServer, context: Context) {
         team: report.totals,
         people,
         // They have no tasks or activity at all, so they are not in `people`.
-        nothingAssigned: report.users.filter((u) => !report.people.some((p) => p.id === u.id) && (!wanted || u.name.toLowerCase().includes(wanted))).map((u) => u.name),
+        nothingAssigned: report.idle.filter((name) => !wanted || name.toLowerCase().includes(wanted)),
         readWith:
           "These come from task records only. Someone may be working without updating the app, on leave, or on work with no due date, so check before drawing a conclusion. Timers left running inflate hours.",
       });

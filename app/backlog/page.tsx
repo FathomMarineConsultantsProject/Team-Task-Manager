@@ -4,6 +4,7 @@ import { fetchAllRows } from "@/lib/fetchAll";
 import { useEffect, useMemo, useState } from "react";
 import ProjectBacklogSection from "../../components/backlog/ProjectBacklogSection";
 import { useAppData } from "@/components/providers/AppDataProvider";
+import { getHiddenIds, isHiddenTask } from "@/lib/hiddenPeople";
 import { supabase } from "@/lib/supabaseClient";
 
 type ProjectSummary = {
@@ -104,9 +105,15 @@ export default function BacklogPage() {
           throw tasksError;
         }
 
+        const hidden = await getHiddenIds();
+        const extra = await fetchAllRows<{ task_id: string; user_id: string }>(() => supabase.from("task_assignees").select("task_id, user_id").order("id"));
+        const also = new Map<string, string[]>();
+        for (const a of extra.data ?? []) also.set(a.task_id, [...(also.get(a.task_id) ?? []), a.user_id]);
+        const visibleTasks = ((tasks ?? []) as TaskRow[]).filter((task) => !isHiddenTask(hidden, [task.assigned_to, ...(also.get(task.id) ?? [])]));
+
         const assignedUserIds = Array.from(
           new Set(
-            (tasks ?? [])
+            visibleTasks
               .map((task) => task.assigned_to)
               .filter((assignedTo): assignedTo is string => Boolean(assignedTo)),
           ),
@@ -125,12 +132,12 @@ export default function BacklogPage() {
           }
 
           usersById = (users ?? []).reduce<Record<string, UserRow>>((acc, user) => {
-            acc[user.id] = user;
+            if (!hidden.has(user.id)) acc[user.id] = user;
             return acc;
           }, {});
         }
 
-        (tasks ?? []).forEach((task) => {
+        visibleTasks.forEach((task) => {
           if (task.project_id && grouped[task.project_id]) {
             grouped[task.project_id].push({
               ...task,

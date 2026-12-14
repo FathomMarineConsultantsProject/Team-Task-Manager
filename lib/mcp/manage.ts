@@ -1,3 +1,4 @@
+import { hiddenUserIds } from "@/lib/hiddenUsers";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { accessibleProjects, must, reply, requireProject, requireTask, type Context } from "./server";
@@ -143,7 +144,11 @@ export function registerManageTools(server: McpServer, context: Context) {
   server.registerTool(
     "list_people",
     { description: "List people in the company, with their user ids. Use this to find someone to add to a project.", inputSchema: {}, annotations: read },
-    async () => reply(must(await context.db.from("users").select("id, name, job_role").order("name"))),
+    async () => {
+      const hidden = await hiddenUserIds(context.db).catch(() => new Set<string>());
+      const people = must(await context.db.from("users").select("id, name, job_role").order("name")) as { id: string }[];
+      return reply(people.filter((person) => !hidden.has(person.id)));
+    },
   );
 
   server.registerTool(

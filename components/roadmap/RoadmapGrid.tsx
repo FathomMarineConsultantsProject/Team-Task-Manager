@@ -1,6 +1,7 @@
 "use client";
 
 import { fetchAllRows } from "@/lib/fetchAll";
+import { getHiddenIds, isHiddenTask } from "@/lib/hiddenPeople";
 import { Fragment, useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import { BarChart3, ChevronLeft, ChevronRight, LayoutGrid, Layers, Share2, Calendar, ZoomIn } from "lucide-react";
@@ -346,19 +347,22 @@ export default function RoadmapGrid() {
         const tasksByProjectId = new Map<string, RoadmapTask[]>();
         const projectsById = new Map(projectRows.map((project) => [project.id, project]));
 
+        const hidden = await getHiddenIds();
         ((taskRows ?? []) as unknown as TaskRow[]).forEach((task) => {
-          if (!task.project_id) {
+          const ids = [task.assigned_to, ...(task.task_assignees ?? []).map((a: any) => a.user?.id)];
+          if (!task.project_id || isHiddenTask(hidden, ids)) {
             return;
           }
 
-          const normalizedAssignedUser = Array.isArray(task.assigned_user)
+          const firstUser = Array.isArray(task.assigned_user)
             ? task.assigned_user[0] ?? null
             : task.assigned_user;
+          const normalizedAssignedUser = firstUser && hidden.has(firstUser.id) ? null : firstUser;
 
           // Build multi-assignee list: primary user + additional assignees (deduplicated)
           const multiUsers = (task.task_assignees ?? [])
             .map((a: any) => a.user)
-            .filter(Boolean) as { id: string; name: string | null }[];
+            .filter((u: any) => u && !hidden.has(u.id)) as { id: string; name: string | null }[];
           const primaryUser = normalizedAssignedUser ?? null;
           const assignees = [
             ...(primaryUser ? [primaryUser] : []),
@@ -813,17 +817,17 @@ export default function RoadmapGrid() {
       )}
 
       <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white px-5 py-5 shadow-sm sm:px-6">
-        <div className="flex items-center justify-between gap-4 border-b border-slate-100 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
           <div className="flex items-center gap-4">
             {/* Prev/Next navigation */}
             {zoom === "week" && (
               <>
-                <button type="button" className={navigationButtonClass} onClick={() => handleWeekShift(-1)}><ChevronLeft className="h-4 w-4" /></button>
+                <button type="button" className={navigationButtonClass} onClick={() => handleWeekShift(-1)} aria-label="Previous week"><ChevronLeft className="h-4 w-4" /></button>
                 <div className="text-center">
                   <p className="text-xs font-semibold text-slate-400">Current week</p>
                   <p className="mt-1 text-xl font-bold text-slate-900">{formatWeekLabel(currentWeek.start, currentWeek.end)}</p>
                 </div>
-                <button type="button" className={navigationButtonClass} onClick={() => handleWeekShift(1)}><ChevronRight className="h-4 w-4" /></button>
+                <button type="button" className={navigationButtonClass} onClick={() => handleWeekShift(1)} aria-label="Next week"><ChevronRight className="h-4 w-4" /></button>
               </>
             )}
             {zoom === "month" && (() => {
@@ -832,12 +836,12 @@ export default function RoadmapGrid() {
               const monthLabel = targetDate.toLocaleDateString(undefined, { month: "long", year: "numeric" });
               return (
                 <>
-                  <button type="button" className={navigationButtonClass} onClick={() => setMonthOffset(o => o - 1)}><ChevronLeft className="h-4 w-4" /></button>
+                  <button type="button" className={navigationButtonClass} onClick={() => setMonthOffset(o => o - 1)} aria-label="Previous month"><ChevronLeft className="h-4 w-4" /></button>
                   <div className="text-center">
                     <p className="text-xs font-semibold text-slate-400">Monthly view</p>
                     <p className="mt-1 text-xl font-bold text-slate-900">{monthLabel}</p>
                   </div>
-                  <button type="button" className={navigationButtonClass} onClick={() => setMonthOffset(o => o + 1)}><ChevronRight className="h-4 w-4" /></button>
+                  <button type="button" className={navigationButtonClass} onClick={() => setMonthOffset(o => o + 1)} aria-label="Next month"><ChevronRight className="h-4 w-4" /></button>
                 </>
               );
             })()}

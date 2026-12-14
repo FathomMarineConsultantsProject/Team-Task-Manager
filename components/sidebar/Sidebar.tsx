@@ -37,7 +37,7 @@ const myWork: NavGroup = {
   heading: "My work",
   tile: "bg-sky-100 text-sky-700",
   activeTile: "bg-sky-500 text-black",
-  links: [{ label: "Home", href: "/dashboard", icon: "home" }, { label: "My checklist", href: "/checklist", icon: "check" }],
+  links: [{ label: "Home", href: "/dashboard", icon: "home" }, { label: "My checklist", href: "/checklist", icon: "check" }, { label: "My progress", href: "/my-progress", icon: "chart" }],
 };
 const performance: NavGroup = {
   heading: "Performance",
@@ -53,6 +53,9 @@ const performance: NavGroup = {
     { label: "Blockers and delays", href: "/performance/blockers", icon: "stop" },
     { label: "Workflow", href: "/performance/workflow", icon: "flow" },
     { label: "Capacity", href: "/performance/capacity", icon: "load" },
+    { label: "Benchmarks", href: "/performance/benchmarks", icon: "grid" },
+    { label: "Forecasts", href: "/performance/forecasts", icon: "route" },
+    { label: "Meetings", href: "/performance/meetings", icon: "doc" },
     { label: "Setup", href: "/performance/setup", icon: "cog" },
   ],
 };

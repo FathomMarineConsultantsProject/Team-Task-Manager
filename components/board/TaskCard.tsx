@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { REWORK_REASONS } from "@/lib/reworkReasons";
 import type { DragEvent } from "react";
 import { Check, Clock, MessageSquare, MoreHorizontal } from "lucide-react";
 import type { ColumnId, Task } from "./types";
@@ -21,7 +22,7 @@ interface TaskCardProps extends Task {
   onOpenDetails?: () => void;
   onDragStart: (event: DragEvent<HTMLDivElement>) => void;
   onDragEnd: () => void;
-  onRemoveTask: (taskId: string, column: ColumnId) => void;
+  onSendBack?: (taskId: string, from: ColumnId, reason: string) => void;
   onDeleteTask: (taskId: string, column: ColumnId) => Promise<void> | void;
   onEditTask?: (taskId: string, target?: "task" | "working-dates") => void;
   onClaimTask?: (taskId: string) => Promise<void> | void;
@@ -73,8 +74,9 @@ const formatLocalTime = (value: string) => {
   return `${hour % 12 || 12}:${minute} ${hour >= 12 && hour < 24 ? "PM" : "AM"}`;
 };
 
-export default function TaskCard({ columnId, stageType, statusKey, onOpenDetails, onRemoveTask, onDeleteTask, onEditTask, onClaimTask, onCompleteTask, onMarkReviewed, onExtendWorkday, canClaim = false, canDelete = true, canEdit = false, canExtendWorkday = false, manHoursSummary, projectTimeZone = DEFAULT_PROJECT_TIME_ZONE, normalWorkdayEnd = DEFAULT_PROJECT_WORKDAY_END, onDragStart, onDragEnd, ...task }: TaskCardProps) {
-  const [isRemoving, setIsRemoving] = useState(false);
+export default function TaskCard({ columnId, stageType, statusKey, onOpenDetails, onSendBack, onDeleteTask, onEditTask, onClaimTask, onCompleteTask, onMarkReviewed, onExtendWorkday, canClaim = false, canDelete = true, canEdit = false, canExtendWorkday = false, manHoursSummary, projectTimeZone = DEFAULT_PROJECT_TIME_ZONE, normalWorkdayEnd = DEFAULT_PROJECT_WORKDAY_END, onDragStart, onDragEnd, ...task }: TaskCardProps) {
+  const [sendingBack, setSendingBack] = useState(false);
+  const [reason, setReason] = useState("");
   const [showMenu, setShowMenu] = useState(false);
   const [isMarkingReviewed, setIsMarkingReviewed] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -127,12 +129,10 @@ export default function TaskCard({ columnId, stageType, statusKey, onOpenDetails
           ? "Due today"
           : `due in ${dueDelta}`);
 
-  const baseClasses = "select-none rounded-lg border bg-white/90 p-4 shadow-[0_10px_25px_-20px_rgba(15,23,42,0.4)] transition-all duration-200";
+  const baseClasses = `select-none rounded-lg border ${isDone ? "border-emerald-400 bg-emerald-50" : "bg-white/90"} p-4 shadow-[0_10px_25px_-20px_rgba(15,23,42,0.4)] transition-all duration-200`;
   const interactionClasses = canDrag ? "cursor-grab active:cursor-grabbing" : isFutureTask ? "cursor-not-allowed" : "cursor-default";
   const futureTaskClasses = isFutureTask ? "opacity-50" : "";
-  const stateClasses = isRemoving
-    ? "opacity-0 scale-95"
-    : canDrag
+  const stateClasses = canDrag
       ? "hover:-translate-y-0.5 hover:shadow-[0_16px_28px_-18px_rgba(15,23,42,0.55)]"
       : "";
   const primaryName = task.assigneeName?.trim();
@@ -205,22 +205,6 @@ export default function TaskCard({ columnId, stageType, statusKey, onOpenDetails
     onDragEnd();
   };
 
-  const handleComplete = () => {
-    if (!isDone || isRemoving) {
-      return;
-    }
-
-    if (!window.confirm("Mark this task as completed?")) {
-      return;
-    }
-
-    setIsRemoving(true);
-
-    setTimeout(() => {
-      onRemoveTask(task.id, columnId);
-    }, 200);
-  };
-
   const handleMarkReviewed = async () => {
     if (!canMarkReviewed || !onMarkReviewed || isMarkingReviewed) return;
     setIsMarkingReviewed(true);
@@ -270,6 +254,7 @@ export default function TaskCard({ columnId, stageType, statusKey, onOpenDetails
                   event.stopPropagation();
                   setShowMenu((prev) => !prev);
                 }}
+                aria-label="Task options"
                 className="rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
               >
                 <MoreHorizontal size={16} />
@@ -477,19 +462,38 @@ export default function TaskCard({ columnId, stageType, statusKey, onOpenDetails
           </button>
         </div>
       ) : null}
-      {isDone && canDelete ? (
-        <div className="mt-4 flex justify-end">
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              handleComplete();
-            }}
-            disabled={isRemoving}
-            className="cursor-pointer rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-70"
-          >
-            Mark as completed
-          </button>
+      {(isDone || isReview || isDraftReview) && onSendBack ? (
+        <div className="mt-4 flex flex-wrap items-center justify-end gap-2" onClick={(event) => event.stopPropagation()}>
+          {isDone ? (
+            <span className="mr-auto inline-flex items-center gap-1 text-xs font-semibold text-emerald-800">
+              <Check size={14} aria-hidden="true" />
+              Done
+            </span>
+          ) : null}
+          {sendingBack ? (
+            <>
+              <select aria-label="Reason for sending back" value={reason} onChange={(event) => setReason(event.target.value)} className="min-h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-900">
+                <option value="">Choose a reason</option>
+                {REWORK_REASONS.map((item) => <option key={item}>{item}</option>)}
+              </select>
+              <button type="button" onClick={() => setSendingBack(false)} className="min-h-8 rounded-lg px-3 text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+              <button
+                type="button"
+                disabled={!reason}
+                onClick={() => {
+                  setSendingBack(false);
+                  onSendBack(task.id, columnId, reason);
+                }}
+                className="min-h-8 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white disabled:opacity-50"
+              >
+                Confirm
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={() => setSendingBack(true)} className="min-h-8 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              Send back
+            </button>
+          )}
         </div>
       ) : null}
     </div>

@@ -3,6 +3,7 @@
 import { notFound, useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { VIEWS, type Save } from "@/components/performance/views";
+import { FmcSwitch, useFmcOnly } from "@/components/ui/FmcSwitch";
 import type { Period, Report } from "@/lib/performance";
 import { useIsSuperAdmin, usePerformanceApi } from "@/lib/performanceClient";
 
@@ -17,25 +18,28 @@ export default function PerformancePage() {
   const call = usePerformanceApi();
   const [chosen, setChosen] = useState<Period>("month");
   const period: Period = view === "today" ? "today" : screen?.period ? chosen : "month";
-  const [report, setReport] = useState<Report | null>(cache.get(period)?.report ?? null);
+  const fmcOnly = useFmcOnly();
+  const key = `${period}:${fmcOnly}`;
+  // Kept with its key, so a report for the other choice is never shown.
+  const [loaded, setLoaded] = useState<{ key: string; report: Report } | null>(null);
   const [error, setError] = useState("");
 
   const load = useCallback(
     async (fresh = false) => {
-      const kept = cache.get(period);
-      if (!fresh && kept && Date.now() - kept.at < 300_000) return setReport(kept.report);
+      const kept = cache.get(key);
+      if (!fresh && kept && Date.now() - kept.at < 300_000) return setLoaded({ key, report: kept.report });
       setError("");
       try {
-        const next = await call<Report>(`/api/performance?period=${period}${fresh ? "&fresh=1" : ""}`);
-        cache.set(period, { at: Date.now(), report: next });
-        setReport(next);
+        const next = await call<Report>(`/api/performance?period=${period}${fmcOnly ? "&team=fmc" : ""}${fresh ? "&fresh=1" : ""}`);
+        cache.set(key, { at: Date.now(), report: next });
+        setLoaded({ key, report: next });
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : "Could not load the report.");
       }
     },
     // `call` is new on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [period],
+    [key],
   );
 
   useEffect(() => {
@@ -54,13 +58,14 @@ export default function PerformancePage() {
 
   if (!screen) notFound();
   if (allowed === false) return <p className="text-sm text-slate-600">Only the super admin can see performance reports.</p>;
-  const shown = report?.period === period ? report : null;
+  const shown = loaded?.key === key ? loaded.report : null;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-slate-900">{screen.title}</h1>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <FmcSwitch />
           {screen.period && (
             <select aria-label="Period" value={chosen} onChange={(e) => setChosen(e.target.value as Period)} className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm text-slate-900">
               {(Object.keys(LABELS) as Period[]).map((key) => <option key={key} value={key}>{LABELS[key]}</option>)}
