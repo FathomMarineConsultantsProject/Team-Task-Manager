@@ -97,6 +97,115 @@ async function assigneeNames(context: Context, tasks: { id: string; assigned_to:
   );
 }
 
+/** How far a time zone is ahead of UTC at one moment, in milliseconds. */
+function zoneOffsetMs(utcMs: number, timeZone: string) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    })
+      .formatToParts(new Date(utcMs))
+      .map((part) => [part.type, part.value]),
+  );
+  const local = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second);
+  return local - Math.floor(utcMs / 1000) * 1000;
+}
+
+/** The moment a local date and time (in the project's time zone) happens, as a UTC instant. */
+function localToUtc(date: string, time: string, timeZone: string) {
+  const [year, month, day] = date.split("-").map(Number);
+  const [hour, minute, second] = time.split(":").map(Number);
+  const guess = Date.UTC(year, month - 1, day, hour, minute, second || 0);
+  const first = guess - zoneOffsetMs(guess, timeZone);
+  return new Date(guess - zoneOffsetMs(first, timeZone));
+}
+
+/**
+ * Splits hours already worked evenly over the task's working dates, one block per
+ * day starting when the project's workday starts. Checked before the task is made.
+ */
+async function planBackfill(context: Context, projectId: string, dates: string[], hours: number) {
+  const project = must(
+    await context.admin.from("projects").select("time_zone, normal_workday_start").eq("id", projectId).single(),
+  ) as { time_zone: string | null; normal_workday_start: string | null };
+  const timeZone = project.time_zone || "UTC";
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
+  if (dates.some((date) => date > today)) {
+    throw new Error("Hours can only be added for working dates that are today or earlier.");
+  }
+  const perDay = hours / dates.length;
+  if (perDay > 24) {
+    throw new Error("That is more than 24 hours a day. Add more working dates or lower hours_worked.");
+  }
+  const seconds = Math.max(1, Math.round(perDay * 3600));
+  return dates.map((date) => ({
+    start: localToUtc(date, project.normal_workday_start || "09:00:00", timeZone),
+    seconds,
+  }));
+}
+
+/** Writes the finished work into the same tables the live timer uses, so reports count it. */
+async function recordPastHours(
+  context: Context,
+  input: {
+    taskId: string;
+    projectId: string;
+    workerId: string;
+    sessions: { start: Date; seconds: number }[];
+    notLaterThan: string;
+  },
+) {
+  const worker = must(await context.admin.from("users").select("name, email").eq("id", input.workerId).single()) as {
+    name: string | null;
+    email: string | null;
+  };
+  const limit = Date.parse(input.notLaterThan) - 1000;
+
+  for (const block of input.sessions) {
+    let end = block.start.getTime() + block.seconds * 1000;
+    let start = block.start.getTime();
+    if (end > limit) {
+      end = limit;
+      start = end - block.seconds * 1000;
+    }
+    const startedAt = new Date(start).toISOString();
+    const endedAt = new Date(end).toISOString();
+
+    const session = must(
+      await context.admin
+        .from("task_work_sessions")
+        .insert({
+          task_id: input.taskId,
+          project_id: input.projectId,
+          started_at: startedAt,
+          ended_at: endedAt,
+          started_by: context.user.id,
+          ended_by: context.user.id,
+        })
+        .select("id")
+        .single(),
+    ) as { id: string };
+
+    must(
+      await context.admin.from("task_assignee_work_sessions").insert({
+        task_id: input.taskId,
+        project_id: input.projectId,
+        task_work_session_id: session.id,
+        assignee_id: input.workerId,
+        assignee_name_snapshot: worker.name ?? worker.email ?? "Unnamed",
+        started_at: startedAt,
+        ended_at: endedAt,
+      }),
+    );
+  }
+}
+
 export function buildServer(context: Context) {
   const server = new McpServer(
     { name: "team-task-manager", version: "1.0.0" },
@@ -230,34 +339,128 @@ export function buildServer(context: Context) {
   server.registerTool(
     "create_task",
     {
-      description: "Create a task in a project. working_dates are the days (YYYY-MM-DD) it will be worked on; the start and due dates come from them.",
+      description:
+        "Create a task in a project. working_dates are the days (YYYY-MM-DD) it will be worked on; the start and due dates come from them. To log work that was already done and never tracked, give hours_worked (total hours the assignee spent, spread over the working dates, which must not be in the future); set status to done if the task is finished. To add hours to a task that already exists, use add_work_hours.",
       inputSchema: {
         project_id: z.uuid(),
         title: z.string().trim().min(1).max(240),
         description: z.string().max(4000).optional(),
         assignee_id: z.uuid().optional(),
         working_dates: z.array(z.iso.date()).min(1).max(366),
+        status: z.enum(["todo", "done"]).optional(),
+        hours_worked: z.number().positive().max(366 * 24).optional(),
       },
       annotations: write,
     },
-    async ({ project_id, title, description, assignee_id, working_dates }) => {
+    async ({ project_id, title, description, assignee_id, working_dates, status, hours_worked }) => {
       await requireProject(context, project_id);
-      must(
+      const taskStatus = status ?? "todo";
+      const dates = [...new Set(working_dates)].sort();
+
+      let backfill: Awaited<ReturnType<typeof planBackfill>> | null = null;
+      if (hours_worked !== undefined) {
+        backfill = await planBackfill(context, project_id, dates, hours_worked);
+      }
+
+      const created = must(
         await context.admin.rpc("create_task_with_derived_schedule", {
           p_project_id: project_id,
           p_title: title,
           p_actor_id: context.user.id,
           p_description: description ?? null,
-          p_status: "todo",
+          p_status: taskStatus,
           p_priority: null,
           p_primary_assignee_id: assignee_id ?? null,
           p_additional_assignee_ids: [],
-          p_working_dates: [...new Set(working_dates)],
+          p_working_dates: dates,
           p_column_id: null,
           p_checkpoints: [],
         }),
-      );
+      ) as { task?: { id: string }; schedule?: { effectiveFrom?: string } } | null;
+
+      if (backfill && created?.task?.id) {
+        const workerId = assignee_id ?? context.user.id;
+        try {
+          await recordPastHours(context, {
+            taskId: created.task.id,
+            projectId: project_id,
+            workerId,
+            sessions: backfill,
+            notLaterThan: created.schedule?.effectiveFrom ?? new Date().toISOString(),
+          });
+        } catch (error) {
+          throw new Error(
+            `The task "${title}" was created as done, but its hours could not be saved (${error instanceof Error ? error.message : "unknown error"}). Do not create it again.`,
+          );
+        }
+        return reply({ created: true, title, status: taskStatus, hours_logged: hours_worked });
+      }
       return reply({ created: true, title });
+    },
+  );
+
+  server.registerTool(
+    "add_work_hours",
+    {
+      description:
+        "Add hours of past, untracked work to a task that already exists, whatever its status. hours_worked is the total, spread evenly over work_dates (YYYY-MM-DD). Leave work_dates out to use the task's own working dates up to today. Each date must be one of the task's working dates and not in the future, and a day cannot hold more hours than the project's workday. person_id defaults to the task's main assignee.",
+      inputSchema: {
+        task_id: z.uuid(),
+        hours_worked: z.number().positive().max(366 * 24),
+        work_dates: z.array(z.iso.date()).min(1).max(366).optional(),
+        person_id: z.uuid().optional(),
+      },
+      annotations: write,
+    },
+    async ({ task_id, hours_worked, work_dates, person_id }) => {
+      const task = await requireTask(context, task_id);
+      const project = must(
+        await context.admin
+          .from("projects")
+          .select("time_zone, normal_workday_start, normal_workday_end")
+          .eq("id", task.project_id)
+          .single(),
+      ) as { time_zone: string | null; normal_workday_start: string | null; normal_workday_end: string | null };
+      const timeZone = project.time_zone || "UTC";
+      const dayStart = project.normal_workday_start || "09:00:00";
+      const dayEnd = project.normal_workday_end || "19:00:00";
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
+
+      const taskDates = (
+        must(await context.admin.from("task_working_dates").select("work_date").eq("task_id", task_id)) as { work_date: string }[]
+      ).map((row) => row.work_date);
+      const dates = [...new Set(work_dates ?? taskDates.filter((date) => date <= today))].sort();
+      if (dates.length === 0) {
+        throw new Error("This task has no working dates up to today. Pass work_dates, or add the dates to the task first.");
+      }
+      if (dates.some((date) => date > today)) throw new Error("Hours can only be added for dates that are today or earlier.");
+      const missing = dates.filter((date) => !taskDates.includes(date));
+      if (missing.length) {
+        throw new Error(`These dates are not working dates of the task, so the hours would not count: ${missing.join(", ")}.`);
+      }
+
+      const seconds = Math.max(1, Math.round((hours_worked / dates.length) * 3600));
+      const now = Date.now() - 1000;
+      const sessions = dates.map((date) => {
+        const start = localToUtc(date, dayStart, timeZone);
+        const windowEnd = localToUtc(date, dayEnd, timeZone).getTime();
+        const latest = date === today ? Math.min(windowEnd, now) : windowEnd;
+        if (start.getTime() + seconds * 1000 > latest) {
+          throw new Error(
+            `${date} does not have room for ${(seconds / 3600).toFixed(2)} hours (workday is ${dayStart.slice(0, 5)} to ${dayEnd.slice(0, 5)}). Spread the hours over more dates.`,
+          );
+        }
+        return { start, seconds };
+      });
+
+      await recordPastHours(context, {
+        taskId: task_id,
+        projectId: task.project_id,
+        workerId: person_id ?? task.assigned_to ?? context.user.id,
+        sessions,
+        notLaterThan: new Date(now + 1000).toISOString(),
+      });
+      return reply({ task: task.title, hours_added: hours_worked, dates });
     },
   );
 
