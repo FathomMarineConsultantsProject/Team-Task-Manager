@@ -108,7 +108,7 @@ function Command({ r, save }: Props) {
           { label: "Rework rate", value: pct(t.reworkRate), tone: "amber", note: "Finished tasks that were sent back" },
           { label: "Waiting on input", value: t.blockers, tone: "pink" },
           { label: "Cost of lost hours", value: money(t.lostHours, r.hourlyCost), tone: "red", note: r.hourlyCost === null ? "Add the hourly cost in Setup" : `${t.lostHours} hours` },
-          { label: "Efficiency", value: pct(t.efficiency), tone: "teal", note: t.estimatedTasks ? `${t.estimatedTasks} estimated tasks` : "Add estimates in Setup" },
+          { label: "Efficiency", value: pct(t.efficiency), tone: "teal", note: t.estimatedTasks ? `${t.estimatedTasks} estimated tasks` : <>No estimates yet. Add them in <Link href="/performance/setup" className="font-semibold underline">Setup, Estimated hours</Link>.</> },
         ]}
       />
       <Panel title="Tasks finished per week">
@@ -221,18 +221,27 @@ function Hours({ r }: Props) {
           { label: "Hours tracked", value: r.totals.hours, tone: "violet" },
           { label: "Hours spent redoing", value: r.totals.reworkHours, tone: "amber" },
           { label: "Lost hours", value: r.totals.lostHours, tone: "red", note: "After a send-back, plus time over estimate" },
-          { label: "Efficiency", value: pct(r.totals.efficiency), tone: "teal", note: "Estimated hours ÷ actual hours" },
+          { label: "Efficiency", value: pct(r.totals.efficiency), tone: "teal", note: r.totals.estimatedTasks ? `Estimated hours ÷ actual hours, ${r.totals.estimatedTasks} estimated tasks` : <>No estimates yet. Add them in <Link href="/performance/setup" className="font-semibold underline">Setup, Estimated hours</Link>.</> },
         ]}
       />
       <Panel title="Hours by person" note="Time tasks spent in progress, not a timesheet. When someone has several running at once the time is split between them, so these differ from the man-hours reports.">
         <Bars unit=" h" rows={people.slice(0, 15).map((p, i) => ({ label: p.name, value: p.hours, tone: CYCLE[i % CYCLE.length] }))} />
       </Panel>
       <HoursVisuals r={r} />
-      <Panel title="Cost of lost hours" note={r.hourlyCost === null ? "Add the average hourly cost in Setup to see money." : `At ₹${r.hourlyCost.toLocaleString("en-IN")} an hour.`}>
+      <Panel
+        title="Cost of lost hours"
+        note={r.hourlyCost === null ? "Add the average hourly cost in Setup to see money." : `At ₹${r.hourlyCost.toLocaleString("en-IN")} an hour.`}
+        help={r.hourlyCost === null ? undefined : `Example: ${r.totals.lostHours} lost hours at ₹${r.hourlyCost.toLocaleString("en-IN")} an hour is ${money(r.totals.lostHours, r.hourlyCost)}. Everyone with tracked time is listed, including people with no lost hours.`}
+      >
         <Table
           head={["Person", "Lost hours", "Tracked hours", "Cost"]}
-          empty="No lost hours in this period."
-          rows={r.people.filter((p) => p.lostHours).sort((a, b) => b.lostHours - a.lostHours).map((p) => [p.name, p.lostHours, p.hours, money(p.lostHours, r.hourlyCost)])}
+          empty="No tracked hours in this period."
+          rows={[
+            ...r.people.filter((p) => p.hours || p.lostHours).sort((a, b) => a.name.localeCompare(b.name)).map((p) => [p.name, p.lostHours, p.hours, money(p.lostHours, r.hourlyCost)]),
+            ...(r.people.some((p) => p.hours || p.lostHours)
+              ? [[<strong key="all">Whole company</strong>, <strong key="l">{Math.round(r.people.reduce((n, p) => n + p.lostHours, 0) * 10) / 10}</strong>, <strong key="h">{Math.round(r.people.reduce((n, p) => n + p.hours, 0) * 10) / 10}</strong>, <strong key="c">{money(r.people.reduce((n, p) => n + p.lostHours, 0), r.hourlyCost)}</strong>]]
+              : []),
+          ]}
         />
       </Panel>
     </>
@@ -383,7 +392,7 @@ function Setup({ r, save }: Props) {
         <Table head={["Person", "Job title", "Department"]} empty="No people."
           rows={r.users.map((u) => [u.name, u.jobRole || "–", <Commit key={u.id} label={`Department of ${u.name}`} type="text" initial={u.department} onSave={(value) => save({ action: "department", userId: u.id, value })} />])} />
       </Panel>
-      <Panel title="Estimated hours" note="Optional. Only the Efficiency figure uses these: estimated hours against the hours actually worked, once a task is finished.">
+      <Panel title="Estimated hours" note="Type how many hours you expect each task to take. Once the task is finished, Efficiency compares this with the hours actually worked. Tasks without an estimate are left out.">
         <Table head={["Task", "Project", "Who", "Estimate in hours"]} empty="No started tasks."
           rows={r.estimates.map((t) => [taskLink(t), t.project, t.who, <Commit key={t.taskId} label={`Estimate for ${t.title}`} type="number" initial={t.hours === null ? "" : String(t.hours)} onSave={(value) => save({ action: "estimate", taskId: t.taskId, value })} />])} />
       </Panel>

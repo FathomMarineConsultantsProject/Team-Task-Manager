@@ -2,6 +2,7 @@
 
 import { isValidElement, useState, type ReactNode } from "react";
 import Paged from "@/components/ui/Paged";
+import { helpFor, type Help } from "@/lib/metricHelp";
 
 export const TONES = {
   blue: "bg-sky-100 text-sky-700",
@@ -20,16 +21,48 @@ const DOTS: Record<Tone, string> = {
   violet: "bg-violet-500", teal: "bg-teal-500", pink: "bg-pink-500", grey: "bg-slate-400",
 };
 
-export function Stats({ items }: { items: { label: string; value: ReactNode; tone: Tone; note?: ReactNode }[] }) {
+/** A small blue question mark. Press it to read what the figure is and how it is worked out. */
+function useHelpMark(title: string, extra?: ReactNode, onWhite = true) {
+  const [open, setOpen] = useState(false);
+  const help: Help | null = helpFor(title);
+  if (!help) return { button: null, note: null };
+  const button = (
+    <button
+      type="button"
+      aria-label={`How ${title} is worked out`}
+      aria-expanded={open}
+      onClick={() => setOpen((value) => !value)}
+      className={`ml-1.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold ${open ? "bg-sky-700 text-white" : "bg-sky-100 text-sky-700 hover:bg-sky-200"}`}
+    >
+      ?
+    </button>
+  );
+  const note = open ? (
+    <div role="note" className={`mt-2 rounded-xl p-3 text-left text-sm font-normal leading-relaxed ${onWhite ? "bg-sky-50 text-slate-700" : "bg-white/80 text-slate-700"}`}>
+      <p><strong className="font-semibold text-slate-900">What it is.</strong> {help.what}</p>
+      <p className="mt-1"><strong className="font-semibold text-slate-900">How it is worked out.</strong> {help.how}</p>
+      {extra && <p className="mt-1">{extra}</p>}
+    </div>
+  ) : null;
+  return { button, note };
+}
+
+function StatCard({ item }: { item: { label: string; value: ReactNode; tone: Tone; note?: ReactNode; help?: ReactNode } }) {
+  const { button, note } = useHelpMark(item.label, item.help, false);
+  return (
+    <div className={`rounded-2xl p-4 ${TONES[item.tone]}`}>
+      <dt className="text-sm font-medium">{item.label}{button}</dt>
+      <dd className="mt-1 text-3xl font-bold">{item.value}</dd>
+      {item.note && <dd className="mt-0.5 text-xs">{item.note}</dd>}
+      {note && <dd>{note}</dd>}
+    </div>
+  );
+}
+
+export function Stats({ items }: { items: { label: string; value: ReactNode; tone: Tone; note?: ReactNode; help?: ReactNode }[] }) {
   return (
     <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {items.map((item) => (
-        <div key={item.label} className={`rounded-2xl p-4 ${TONES[item.tone]}`}>
-          <dt className="text-sm font-medium">{item.label}</dt>
-          <dd className="mt-1 text-3xl font-bold">{item.value}</dd>
-          {item.note && <dd className="mt-0.5 text-xs">{item.note}</dd>}
-        </div>
-      ))}
+      {items.map((item) => <StatCard key={item.label} item={item} />)}
     </dl>
   );
 }
@@ -38,10 +71,12 @@ export const Chip = ({ tone, children }: { tone: Tone; children: ReactNode }) =>
   <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${TONES[tone]}`}>{children}</span>
 );
 
-export function Panel({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
+export function Panel({ title, note, help, children }: { title: string; note?: ReactNode; help?: ReactNode; children: ReactNode }) {
+  const mark = useHelpMark(title, help);
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5">
-      <h2 className="text-base font-semibold text-slate-900">{title}</h2>
+      <h2 className="text-base font-semibold text-slate-900">{title}{mark.button}</h2>
+      {mark.note}
       {note && <p className="mt-0.5 text-sm text-slate-500">{note}</p>}
       <div className="mt-4">{children}</div>
     </section>
