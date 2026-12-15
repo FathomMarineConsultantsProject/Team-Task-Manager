@@ -922,7 +922,7 @@ export default function RoadmapGrid() {
                           })();
                           return (
                             <button key={task.id} type="button" className={[taskCardClass, "min-w-[140px] w-full text-left cursor-pointer"].join(" ")} onClick={() => openRoadmapTaskDetails(task, project)}>
-                              <div className="flex items-start justify-between gap-1">
+                              <div className="flex flex-col items-start gap-1">
                                 <div className="min-w-0">
                                   <p className="line-clamp-2 text-sm font-medium leading-tight text-slate-900">{task.title ?? "Untitled task"}</p>
                                   <p className="mt-1 text-[11px] font-normal leading-[1.3] text-slate-600">{ganttAssigneeName}</p>
