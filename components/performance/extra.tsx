@@ -481,34 +481,3 @@ export function Benchmarks({ r }: Props) {
     </>
   );
 }
-
-const rupees = (hours: number, rate: number | null) => (rate === null ? "–" : `₹${Math.round(hours * rate).toLocaleString("en-IN")}`);
-
-export function Unaccounted({ r }: { r: Report }) {
-  const u = r.unaccounted;
-  return (
-    <Panel
-      title="Unaccounted hours"
-      note={`Paid hours with no task in progress. Each weekday counts ${u.paid} hours, looked for between ${u.start} and ${u.end}, less leave and holidays. Today is added after ${u.end}. Meetings and work on a task that was not moved to In Progress also show here.`}
-    >
-      <Stats
-        items={[
-          { label: "Paid hours", value: u.totals.paid, tone: "blue" },
-          { label: "Accounted for", value: u.totals.accounted, tone: "green" },
-          { label: "Unaccounted hours", value: u.totals.unaccounted, tone: "red" },
-          { label: "Cost of unaccounted hours", value: rupees(u.totals.unaccounted, r.hourlyCost), tone: "amber", note: r.hourlyCost === null ? "Add the hourly cost in Setup" : `At ₹${r.hourlyCost.toLocaleString("en-IN")} an hour` },
-        ]}
-      />
-      <div className="mt-4">
-        <Table
-          head={["Person", "Working days", "Paid hours", "Accounted for", "Unaccounted", "Cost"]}
-          empty="Nobody on the team has used a task timer in the last 30 days."
-          rows={u.people.map((p) => [p.name, p.days, p.paid, p.accounted, p.unaccounted, rupees(p.unaccounted, r.hourlyCost)])}
-        />
-      </div>
-      {u.notTracking.length > 0 && (
-        <p className="mt-3 text-sm text-slate-500">Not counted, no task timer in the last 30 days: {u.notTracking.join(", ")}.</p>
-      )}
-    </Panel>
-  );
-}

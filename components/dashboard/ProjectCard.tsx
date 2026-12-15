@@ -3,7 +3,7 @@
 import { KeyboardEvent, MouseEvent } from "react";
 import { useRouter } from "next/navigation";
 import { YARD_COLORS } from "@/components/overview/yardModel";
-import { FileDown, Loader2, Trash2, Users, Pencil } from "lucide-react";
+import { CheckCircle2, FileDown, Loader2, Trash2, Users, Pencil } from "lucide-react";
 
 interface ProjectCardProps {
   projectId: string;
@@ -15,6 +15,7 @@ interface ProjectCardProps {
   isSuperAdmin: boolean;
   onDelete?: (projectId: string) => Promise<void> | void;
   onEdit?: (projectId: string) => void;
+  onComplete?: (projectId: string) => Promise<void> | void;
   onExport?: (projectId: string) => Promise<void> | void;
   isExporting?: boolean;
   counts?: { done: number; open: number; overdue: number };
@@ -30,6 +31,7 @@ export default function ProjectCard({
   isSuperAdmin,
   onDelete,
   onEdit,
+  onComplete,
   onExport,
   isExporting = false,
   counts,
@@ -37,6 +39,7 @@ export default function ProjectCard({
   const router = useRouter();
   const canDelete = Boolean(onDelete && currentUserId && (ownerId === currentUserId || isSuperAdmin));
   const canEdit = Boolean(onEdit && currentUserId && (ownerId === currentUserId || isSuperAdmin));
+  const canComplete = Boolean(onComplete && currentUserId && (ownerId === currentUserId || isSuperAdmin));
   const canExport = Boolean(onExport);
 
   const total = counts ? counts.done + counts.open + counts.overdue : 0;
@@ -72,6 +75,14 @@ export default function ProjectCard({
       return;
     }
     onEdit(projectId);
+  };
+
+  const handleCompleteClick = async (event: MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    if (!canComplete || !onComplete) {
+      return;
+    }
+    await onComplete(projectId);
   };
 
   const handleExportClick = async (event: MouseEvent<HTMLButtonElement>) => {
@@ -130,6 +141,11 @@ export default function ProjectCard({
         {canEdit ? (
           <button type="button" aria-label="Edit project" title="Edit project" onClick={handleEditClick} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900">
             <Pencil size={16} />
+          </button>
+        ) : null}
+        {canComplete ? (
+          <button type="button" aria-label="Mark project complete" title="Mark project complete" onClick={handleCompleteClick} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-emerald-50 hover:text-emerald-700">
+            <CheckCircle2 size={16} />
           </button>
         ) : null}
         {canDelete ? (

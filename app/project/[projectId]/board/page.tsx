@@ -1,8 +1,9 @@
 "use client";
 
+import { setProjectCompleted } from "@/lib/completeProject";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams, useParams } from "next/navigation";
-import { Plus, Users, ArrowLeft, ChevronDown, ChevronUp, Search, SlidersHorizontal, X, FileDown, MoreHorizontal, Crown, UserMinus, Loader2, Pencil, Trash2, GripVertical, Lock } from "lucide-react";
+import { CheckCircle2, Plus, Users, ArrowLeft, ChevronDown, ChevronUp, Search, SlidersHorizontal, X, FileDown, MoreHorizontal, Crown, UserMinus, Loader2, Pencil, Trash2, GripVertical, Lock } from "lucide-react";
 import { useExportTasks } from "@/lib/useExportTasks";
 import BoardColumn from "@/components/board/BoardColumn";
 import ProjectManHours from "@/components/board/ProjectManHours";
@@ -636,7 +637,7 @@ export default function ProjectBoardPage() {
   const searchParams = useSearchParams();
   const deepLinkTaskId = searchParams?.get("taskId");
   const hasOpenedDeepLinkRef = React.useRef(false);
-  const { supabase, profile } = useAppData();
+  const { supabase, profile, refreshProjects } = useAppData();
   const [projectColumns, setProjectColumns] = useState<BoardColumnDefinition[]>([]);
   const [columns, setColumns] = useState<ColumnTaskMap>({});
   const [loading, setLoading] = useState(true);
@@ -793,6 +794,14 @@ export default function ProjectBoardPage() {
   const [projectTeamTab, setProjectTeamTab] = useState<"add" | "manage" | "reviewer">("add");
   const [teamMemberSearch, setTeamMemberSearch] = useState("");
   const [openTeamMemberMenuId, setOpenTeamMemberMenuId] = useState<string | null>(null);
+  const [projectMenuOpen, setProjectMenuOpen] = useState(false);
+  const [completingProject, setCompletingProject] = useState(false);
+  useEffect(() => {
+    if (!projectMenuOpen) return;
+    const close = () => setProjectMenuOpen(false);
+    document.addEventListener("click", close);
+    return () => document.removeEventListener("click", close);
+  }, [projectMenuOpen]);
   const [memberPendingRemoval, setMemberPendingRemoval] = useState<DbProjectMember | null>(null);
   const [reviewerSearch, setReviewerSearch] = useState("");
   const [selectedReviewerId, setSelectedReviewerId] = useState("");
@@ -891,6 +900,16 @@ export default function ProjectBoardPage() {
   const isSuperAdmin = systemRole === "super_admin";
   const isAdmin = systemRole === "admin";
   const canManageProject = isOwner || isAdmin || isSuperAdmin;
+  const completeThisProject = async () => {
+    setProjectMenuOpen(false);
+    if (!window.confirm(`Mark "${project?.name ?? "this project"}" as complete? Every unfinished task will be marked done and the project moves to Completed projects, where you can still open or reopen it.`)) return;
+    setCompletingProject(true);
+    const failure = await setProjectCompleted(supabase, projectId, true);
+    setCompletingProject(false);
+    if (failure) return showBoardNotice(failure);
+    await refreshProjects();
+    router.push("/completed");
+  };
   const canManageProjectMembers = isOwner || isProjectLead || isAdmin || isSuperAdmin;
   const canEditTaskAssignments = canManageProjectMembers;
   const canRemoveProjectMembers = isAdmin || isSuperAdmin;
@@ -3362,6 +3381,35 @@ export default function ProjectBoardPage() {
                     <Plus size={16} />
                     New task
                   </Button>
+                  {canManageProject && (
+                    <div className="relative">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        aria-label="More project actions"
+                        aria-haspopup="menu"
+                        aria-expanded={projectMenuOpen}
+                        onClick={() => setProjectMenuOpen((open) => !open)}
+                        className="h-10 px-3"
+                      >
+                        <MoreHorizontal size={16} />
+                      </Button>
+                      {projectMenuOpen && (
+                        <div role="menu" className="absolute right-0 top-full z-30 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+                          <button
+                            type="button"
+                            role="menuitem"
+                            disabled={completingProject}
+                            onClick={() => void completeThisProject()}
+                            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-800 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50"
+                          >
+                            <CheckCircle2 size={16} />
+                            Mark project complete
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

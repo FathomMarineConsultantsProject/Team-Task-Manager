@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { setProjectCompleted } from "@/lib/completeProject";
 import { useSeesEverything } from "@/lib/performanceClient";
 
 import { fetchAllRows } from "@/lib/fetchAll";
@@ -310,14 +311,10 @@ export default function BacklogPage() {
       return;
     }
 
-    const { error: completeError } = await supabase
-      .from("projects")
-      .update({ is_completed: true })
-      .eq("id", projectId);
+    const failure = await setProjectCompleted(supabase, projectId, true);
 
-    if (completeError) {
-      console.error(completeError);
-      alert("Failed to mark project completed");
+    if (failure) {
+      alert(failure);
       return;
     }
 
@@ -347,7 +344,7 @@ export default function BacklogPage() {
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">Backlog</h1>
         <p className="text-sm text-slate-500">
-          {seesAll ? "Unfinished tasks." : "Your unfinished tasks."} Finished ones are in <a href="/completed" className="font-semibold underline">Completed tasks</a>.
+          {seesAll ? "Unfinished tasks." : "Your unfinished tasks."}
         </p>
       </div>
 

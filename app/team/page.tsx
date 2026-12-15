@@ -59,7 +59,7 @@ export default function TeamPage() {
       {!people && !error && <div role="status" aria-label="Loading the team" className="h-64 rounded-2xl bg-slate-100 motion-safe:animate-pulse" />}
       {people && (
         <>
-          <Panel title="Team scores" note="Score: on-time finishing 40%, approved first time 35%, volume against the busiest person in the same department 25%. Needs 3 finished tasks with dates.">
+          <Panel title="Team scores" note="Score: on-time finishing 40% (tasks still overdue count as misses), approved first time 35%, volume against the busiest person in the same department 25%. Needs 5 finished tasks; with few tasks the score stays close to the team average.">
             <Table
               head={["Person", "Department", "Score", "Finished", "On time", "First time", "Sent back", "Overdue"]}
               empty="No activity in this period."

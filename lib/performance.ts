@@ -6,7 +6,6 @@ import { hiddenUserIds } from "@/lib/hiddenUsers";
 import { computeHours, type HoursInput } from "@/lib/reportHours";
 import { buildExtra } from "@/lib/performanceExtra";
 import { normalizeStatus, STATUS_KEYS } from "@/lib/statusConfig";
-import { DEFAULT_WORK_DAY, unaccountedHours } from "@/lib/unaccounted";
 import { isFmcTeam, isMonitoringAccount, jobTitle } from "@/lib/team";
 
 export const PERIODS = ["today", "week", "month", "quarter", "all"] as const;
@@ -46,8 +45,8 @@ export async function buildReport(db: SupabaseClient, period: Period, fmcOnly = 
   const from = periodStart(period, today);
   const fromTime = from ? startOfDay(from) : 0;
   const inPeriod = (value: string | null | undefined) => Boolean(value) && new Date(value!).getTime() >= fromTime;
-  // Timers are read for 30 days at least: the timesheet needs a week, and unaccounted hours look back a month.
-  const hoursFrom = from && from > addDays(today, -30) ? addDays(today, -30) : from;
+  // The timesheet always needs the last seven days, however short the period.
+  const hoursFrom = from && from > addDays(today, -6) ? addDays(today, -6) : from;
   let setupNeeded = false;
 
   async function all<T>(table: string, columns: string, order = "id", filter?: (query: any) => any) {
@@ -98,7 +97,7 @@ export async function buildReport(db: SupabaseClient, period: Period, fmcOnly = 
     optional<{ task_id: string; hours: number }>("task_estimates", "task_id, hours", "task_id"),
     optional<{ task_id: string; reason: string }>("task_rework_reasons", "task_id, reason", "task_id"),
     optional<{ id: string; user_id: string | null; day: string }>("days_off", "id, user_id, day", "id"),
-    optional<{ hourly_cost: number | null; day_start?: string; day_end?: string; paid_hours?: number }>("performance_settings", "*", "id"),
+    optional<{ hourly_cost: number | null }>("performance_settings", "hourly_cost", "id"),
     optional<{ user_id: string; day: string; done: boolean }>("checklist_items", "user_id, day, done", "id"),
   ]);
   const [decisions, meetings, actions, finances, owners] = await Promise.all([
@@ -172,12 +171,6 @@ export async function buildReport(db: SupabaseClient, period: Period, fmcOnly = 
   const onTime = (t: Task) => Boolean(t.end_date) && dayOf(t.completed_at!) <= t.end_date!.slice(0, 10);
   const hourlyCost = settings[0]?.hourly_cost == null ? null : Number(settings[0].hourly_cost);
 
-  const workDay = {
-    start: settings[0]?.day_start?.slice(0, 5) ?? DEFAULT_WORK_DAY.start,
-    end: settings[0]?.day_end?.slice(0, 5) ?? DEFAULT_WORK_DAY.end,
-    paid: Number(settings[0]?.paid_hours ?? DEFAULT_WORK_DAY.paid),
-  };
-
   // Time spent redoing work, plus the share of the rest that ran over its estimate.
   const lostShare = (row: { taskId: string; hours: number; rework: number }) => {
     const est = estimate.get(row.taskId);
@@ -243,11 +236,27 @@ export async function buildReport(db: SupabaseClient, period: Period, fmcOnly = 
   }
 
   // Score out of 100: delivery 40, first-time approval 35, volume against the busiest peer 25.
+  // Delivery counts tasks still overdue as misses, so doing one task well does not hide a long list of late ones.
+  // Someone needs MIN_FINISHED finished tasks, and a score built on few tasks leans towards the team average.
+  const MIN_FINISHED = 5;
+  const BLEND_TASKS = 5;
+  const ranked = people.filter((p) => p.done >= MIN_FINISHED);
+  const rawScore = new Map<string, number>();
+  for (const person of ranked) {
+    const dated = person.early + person.onDay + person.finishedLate;
+    if (dated + person.overdue === 0) continue;
+    const delivery = ((person.early + person.onDay) / (dated + person.overdue)) * 100;
+    // A department of one or two has no real peers to compare with, so the whole team is the yardstick.
+    const peers = ranked.filter((p) => p.department === person.department);
+    const most = Math.max(1, ...(peers.length >= 3 ? peers : ranked).map((p) => p.done));
+    rawScore.set(person.id, delivery * 0.4 + (person.firstTime ?? 0) * 0.35 + (person.done / most) * 25);
+  }
+  const average = rawScore.size ? [...rawScore.values()].reduce((n, v) => n + v, 0) / rawScore.size : 0;
   for (const person of people) {
-    if (person.done < 3 || person.onTime === null) continue;
-    const peers = people.filter((p) => p.department === person.department);
-    const most = Math.max(1, ...peers.map((p) => p.done));
-    person.score = Math.round(person.onTime * 0.4 + (person.firstTime ?? 0) * 0.35 + (person.done / most) * 25);
+    const raw = rawScore.get(person.id);
+    if (raw === undefined) continue;
+    const weight = person.done / (person.done + BLEND_TASKS);
+    person.score = Math.round(raw * weight + average * (1 - weight));
   }
 
   // Earned against actual hours, on finished tasks that have an estimate.
@@ -323,12 +332,6 @@ export async function buildReport(db: SupabaseClient, period: Period, fmcOnly = 
     today,
     setupNeeded,
     hourlyCost,
-    // Always our own team, whatever the switch says: the hourly rate is ours.
-    unaccounted: unaccountedHours({
-      people: users.filter((u) => isFmcTeam(u) && !isMonitoringAccount(u.job_role)).map((u) => ({ id: u.id, name: userName.get(u.id)! })),
-      hours: { sessions: assigneeSessions, schedules, workingDates, extensions, projects: liveProjects },
-      daysOff, from, today, now, workDay,
-    }),
     totals: {
       completed: completed.length,
       onTime: percent(completed.filter((t) => t.end_date && onTime(t)).length, completed.filter((t) => t.end_date).length),

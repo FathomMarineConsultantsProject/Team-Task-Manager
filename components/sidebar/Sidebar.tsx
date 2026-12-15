@@ -68,7 +68,7 @@ const delivery: NavGroup = {
     { label: "Timeline", href: "/roadmap", icon: "route" },
     { label: "All tasks", href: "/spreadsheet", icon: "table" },
     { label: "Backlog", href: "/backlog", icon: "box" },
-    { label: "Completed tasks", href: "/completed", icon: "done" },
+    { label: "Completed projects", href: "/completed", icon: "done" },
   ],
 };
 const insights: NavGroup = {

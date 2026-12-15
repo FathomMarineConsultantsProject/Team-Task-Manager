@@ -7,8 +7,10 @@ import Button from "@/components/ui/button";
 import Modal from "@/components/ui/modal";
 import { supabase } from "@/lib/supabaseClient";
 import { useExportTasks } from "@/lib/useExportTasks";
+import { useAppData } from "@/components/providers/AppDataProvider";
 import { useTopbarContent } from "@/components/layout/TopbarContentContext";
 import { fetchTaskSummary, type ProjectCounts } from "@/lib/taskSummary";
+import { setProjectCompleted } from "@/lib/completeProject";
 
 type ProjectMemberUser = {
   id: string | null;
@@ -27,6 +29,7 @@ type ProjectRow = {
   name: string;
   description: string | null;
   end_date: string | null;
+  is_completed?: boolean | null;
   owner_id: string | null;
   time_zone: string | null;
   normal_workday_end: string | null;
@@ -43,6 +46,7 @@ type DashboardProjectCardProps = {
   isSuperAdmin: boolean;
   onDelete: (projectId: string) => Promise<void>;
   onEdit: (projectId: string) => void;
+  onComplete: (projectId: string) => Promise<void>;
   counts?: ProjectCounts;
 };
 
@@ -52,6 +56,7 @@ function DashboardProjectCard({
   isSuperAdmin,
   onDelete,
   onEdit,
+  onComplete,
   counts,
 }: DashboardProjectCardProps) {
   const exportMembers = (project.project_members ?? [])
@@ -90,6 +95,7 @@ function DashboardProjectCard({
       isSuperAdmin={isSuperAdmin}
       onDelete={onDelete}
       onEdit={onEdit}
+      onComplete={onComplete}
       onExport={() => handleExportTasks()}
       counts={counts}
       isExporting={isExporting}
@@ -118,6 +124,7 @@ export default function ProjectsPage() {
   const [editEndDate, setEditEndDate] = useState("");
   const [projectSearch, setProjectSearch] = useState("");
   const { setLeadingContent } = useTopbarContent();
+  const { refreshProjects } = useAppData();
 
   // Progress bars on the cards: one read for all of them.
   const projectIdKey = projects.map((project) => project.id).join(",");
@@ -140,6 +147,7 @@ export default function ProjectsPage() {
           name,
           description,
           end_date,
+          is_completed,
           owner_id,
           time_zone,
           normal_workday_end,
@@ -200,7 +208,8 @@ export default function ProjectsPage() {
       console.log("Members:", typedProject.project_members ?? []);
     });
 
-    return (data ?? []) as unknown as ProjectRow[];
+    // Completed projects live in the Completed projects archive.
+    return ((data ?? []) as unknown as ProjectRow[]).filter((project) => !project.is_completed);
   };
 
   useEffect(() => {
@@ -309,6 +318,24 @@ export default function ProjectsPage() {
 
     return () => setLeadingContent(null);
   }, [projectSearch, setLeadingContent]);
+
+  const handleComplete = async (projectId: string) => {
+    const project = projects.find((p) => p.id === projectId);
+    if (!project) return;
+    const open = taskCounts.get(projectId);
+    const left = open ? open.open + open.overdue : 0;
+    const confirmed = window.confirm(
+      `Mark "${project.name}" as complete? ${left > 0 ? `${left} unfinished ${left === 1 ? "task" : "tasks"} will be marked done. ` : ""}It moves to Completed projects, where you can still open it or reopen it.`,
+    );
+    if (!confirmed) return;
+    const failure = await setProjectCompleted(supabase, projectId, true);
+    if (failure) {
+      alert(failure);
+      return;
+    }
+    setProjects((prev) => prev.filter((item) => item.id !== projectId));
+    void refreshProjects();
+  };
 
   const handleDelete = async (projectId: string) => {
     const project = projects.find((p) => p.id === projectId);
@@ -558,6 +585,7 @@ export default function ProjectsPage() {
                 isSuperAdmin={isSuperAdmin}
                 onDelete={handleDelete}
                 onEdit={handleOpenEditModal}
+                onComplete={handleComplete}
               />
             );
           })}
