@@ -1,3 +1,4 @@
+import { AssigneeNames } from "@/components/ui/AssigneeNames";
 import { useEffect, useRef, useState } from "react";
 import { REWORK_REASONS } from "@/lib/reworkReasons";
 import type { DragEvent } from "react";
@@ -411,9 +412,7 @@ export default function TaskCard({ columnId, stageType, statusKey, onOpenDetails
                   )}
                 </div>
                 <p className="text-xs text-gray-600">
-                  {task.assignees.length === 1
-                    ? (task.assignees[0].name ?? "Unknown")
-                    : `${task.assignees[0].name ?? "Unknown"} +${task.assignees.length - 1}`}
+                  <AssigneeNames names={task.assignees.map((u) => u.name ?? "Unknown")} />
                 </p>
               </>
             ) : (

@@ -1,5 +1,7 @@
 ﻿"use client";
 
+import { useSeesEverything } from "@/lib/performanceClient";
+
 import { fetchAllRows } from "@/lib/fetchAll";
 import { useEffect, useMemo, useState } from "react";
 import ProjectBacklogSection from "../../components/backlog/ProjectBacklogSection";
@@ -45,6 +47,7 @@ export default function BacklogPage() {
   const [openProjects, setOpenProjects] = useState<Record<string, boolean>>({});
   const currentUserId = authUser?.id ?? null;
   const isAdmin = (profile?.system_role ?? profile?.role ?? "").toLowerCase() === "admin";
+  const seesAll = useSeesEverything();
 
   const safeProjects = useMemo<ProjectSummary[]>(
     () =>
@@ -109,7 +112,8 @@ export default function BacklogPage() {
         const extra = await fetchAllRows<{ task_id: string; user_id: string }>(() => supabase.from("task_assignees").select("task_id, user_id").order("id"));
         const also = new Map<string, string[]>();
         for (const a of extra.data ?? []) also.set(a.task_id, [...(also.get(a.task_id) ?? []), a.user_id]);
-        const visibleTasks = ((tasks ?? []) as TaskRow[]).filter((task) => !isHiddenTask(hidden, [task.assigned_to, ...(also.get(task.id) ?? [])]));
+        const visibleTasks = ((tasks ?? []) as TaskRow[]).filter((task) => !isHiddenTask(hidden, [task.assigned_to, ...(also.get(task.id) ?? [])])
+          && (seesAll || [task.assigned_to, ...(also.get(task.id) ?? [])].includes(currentUserId)));
 
         const assignedUserIds = Array.from(
           new Set(
@@ -174,7 +178,7 @@ export default function BacklogPage() {
     return () => {
       isMounted = false;
     };
-  }, [isProjectsLoading, safeProjects]);
+  }, [isProjectsLoading, safeProjects, seesAll, currentUserId]);
 
   const toggleProject = (projectId: string) => {
     setOpenProjects((prev) => ({
@@ -343,17 +347,21 @@ export default function BacklogPage() {
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">Backlog</h1>
         <p className="text-sm text-slate-500">
-          Unfinished tasks. Finished ones are in <a href="/completed" className="font-semibold underline">Completed tasks</a>.
+          {seesAll ? "Unfinished tasks." : "Your unfinished tasks."} Finished ones are in <a href="/completed" className="font-semibold underline">Completed tasks</a>.
         </p>
       </div>
 
-      {safeProjects.length === 0 ? (
+      {!seesAll && safeProjects.every((project) => !tasksByProject[project.id]?.length) ? (
+        <div className="rounded-lg border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
+          Nothing is waiting for you.
+        </div>
+      ) : safeProjects.length === 0 ? (
         <div className="rounded-lg border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
           No accessible projects found.
         </div>
       ) : (
         <div className="space-y-4">
-          {safeProjects.map((project) => {
+          {safeProjects.filter((project) => seesAll || tasksByProject[project.id]?.length).map((project) => {
             const canManageProject = Boolean(isAdmin || currentUserId === project.ownerId);
             console.log("BACKLOG - USER:", currentUserId, "PROJECT OWNER:", project.ownerId, "IS OWNER:", currentUserId === project.ownerId, "IS ADMIN:", isAdmin);
             return (

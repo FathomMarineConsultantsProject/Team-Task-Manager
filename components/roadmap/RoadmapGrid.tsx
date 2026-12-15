@@ -1,5 +1,6 @@
 "use client";
 
+import { AssigneeNames } from "@/components/ui/AssigneeNames";
 import { fetchAllRows } from "@/lib/fetchAll";
 import { getHiddenIds, isHiddenTask } from "@/lib/hiddenPeople";
 import { Fragment, useEffect, useMemo, useRef, useState, useCallback } from "react";
@@ -650,7 +651,7 @@ export default function RoadmapGrid() {
       const assignees = task.assignees ?? [];
       if (assignees.length === 0) return task.assigned_user?.name ?? "Unassigned";
       if (assignees.length === 1) return assignees[0].name ?? "Unknown";
-      return `${assignees[0].name ?? "Unknown"} +${assignees.length - 1}`;
+      return assignees.map((u) => u.name ?? "Unknown").join(", ");
     })();
 
     openTaskDetails({
@@ -917,7 +918,7 @@ export default function RoadmapGrid() {
                             const assignees = task.assignees ?? [];
                             if (assignees.length === 0) return task.assigned_user?.name ?? "Unassigned";
                             if (assignees.length === 1) return assignees[0].name ?? "Unknown";
-                            return `${assignees[0].name ?? "Unknown"} +${assignees.length - 1}`;
+                            return <AssigneeNames names={assignees.map((u) => u.name ?? "Unknown")} />;
                           })();
                           return (
                             <button key={task.id} type="button" className={[taskCardClass, "min-w-[140px] w-full text-left cursor-pointer"].join(" ")} onClick={() => openRoadmapTaskDetails(task, project)}>
@@ -955,7 +956,7 @@ export default function RoadmapGrid() {
                     <div key={task.id} onClick={() => { const project = visibleProjects.find((p) => p.id === task.project_id || p.tasksInWeek.some((t) => t.id === task.id)); if (project) openRoadmapTaskDetails(task, project); }} className="mb-3 cursor-pointer rounded-lg border border-slate-200 bg-white p-3 shadow-sm transition hover:shadow-md" style={{ borderLeftWidth: 4, borderLeftColor: column.color }}>
                       <p className="text-sm font-medium text-slate-900 break-words line-clamp-2">{task.title ?? "Untitled task"}</p>
                       <div className="mt-2 flex items-center justify-between text-xs text-gray-500">
-                        <span>{(() => { const assignees = task.assignees ?? []; if (assignees.length === 0) return task.assigned_user?.name || "Unassigned"; if (assignees.length === 1) return assignees[0].name ?? "Unknown"; return `${assignees[0].name ?? "Unknown"} +${assignees.length - 1}`; })()}</span>
+                        <span>{(() => { const assignees = task.assignees ?? []; if (assignees.length === 0) return task.assigned_user?.name || "Unassigned"; if (assignees.length === 1) return assignees[0].name ?? "Unknown"; return <AssigneeNames names={assignees.map((u) => u.name ?? "Unknown")} />; })()}</span>
                         <span className="text-[10px] opacity-70">{task.start_date ?? ""}</span>
                       </div>
                     </div>

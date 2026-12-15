@@ -57,3 +57,10 @@ export function useIsSuperAdmin() {
 
   return allowed;
 }
+
+/** Admins and the super admin see everyone's work; everyone else sees their own. */
+export function useSeesEverything() {
+  const { profile } = useAppData();
+  const superAdmin = useIsSuperAdmin();
+  return ["admin", "super_admin"].includes(String(profile?.system_role ?? "").toLowerCase()) || superAdmin === true;
+}

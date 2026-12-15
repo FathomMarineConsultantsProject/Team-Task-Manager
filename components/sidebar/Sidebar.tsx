@@ -89,7 +89,7 @@ export default function Sidebar({ isOpen, onNavigate }: { isOpen: boolean; onNav
   const isAdmin = (profile?.system_role ?? profile?.role ?? "").toLowerCase() === "admin";
   const isSuperAdmin = useIsSuperAdmin();
   const groups: NavGroup[] = [
-    myWork,
+    isSuperAdmin === false ? { ...myWork, links: [...myWork.links, { label: "Team and peers", href: "/team", icon: "people" as const }] } : myWork,
     ...(isSuperAdmin ? [performance] : []),
     delivery,
     isAdmin ? { ...insights, links: [...insights.links, { label: "Team updates", href: "/dashboard/employees", icon: "people" }] } : insights,

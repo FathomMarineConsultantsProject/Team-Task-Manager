@@ -1,6 +1,7 @@
 "use client";
 
 import { fetchAllRows, fetchByIds } from "@/lib/fetchAll";
+import { useSeesEverything } from "@/lib/performanceClient";
 import { getHiddenIds, isHiddenTask } from "@/lib/hiddenPeople";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -2338,10 +2339,17 @@ export default function ReportsPage() {
   }, [allProjects, projectFilter]);
 
   // ── Filter tasks by project ───────────────────
-  const filteredTasks = useMemo(() => {
-    if (projectFilter === "all") return tasks;
-    return tasks.filter((t: any) => t.project_id === projectFilter);
-  }, [tasks, projectFilter]);
+  // Statistics are about yourself unless you are an admin. Project reports still cover the team.
+  const seesAll = useSeesEverything();
+  const myTaskIds = useMemo(() => {
+    const extra = new Set(assignees.filter((a) => a.user_id === profile?.id).map((a) => a.task_id));
+    return new Set(tasks.filter((t) => t.assigned_to === profile?.id || extra.has(t.id)).map((t) => t.id));
+  }, [tasks, assignees, profile?.id]);
+  const filteredTasks = useMemo(
+    () => tasks.filter((t: any) => (projectFilter === "all" || t.project_id === projectFilter) && (seesAll || myTaskIds.has(t.id))),
+    [tasks, projectFilter, seesAll, myTaskIds],
+  );
+  const statsUsers = useMemo(() => (seesAll ? users : users.filter((u) => u.id === profile?.id)), [users, seesAll, profile?.id]);
   const filteredProjectColumns = useMemo(() => {
     if (projectFilter === "all") return projectColumns;
     return projectColumns.filter((column) => column.project_id === projectFilter);
@@ -2349,10 +2357,10 @@ export default function ReportsPage() {
   const projectColumnsById = useMemo(() => buildColumnLookup(projectColumns), [projectColumns]);
 
   const filteredLogs = useMemo(() => {
-    if (projectFilter === "all") return logs;
+    if (seesAll && projectFilter === "all") return logs;
     const taskIds = new Set(filteredTasks.map((t) => t.id));
     return logs.filter((l: any) => taskIds.has(l.task_id));
-  }, [logs, filteredTasks, projectFilter]);
+  }, [logs, filteredTasks, projectFilter, seesAll]);
   const overviewTimeZone = getProjectTimeSettings({
     timeZone: projectFilter === "all" ? null : allProjects.find((project) => project.id === projectFilter)?.time_zone,
   }).timeZone;
@@ -2379,12 +2387,13 @@ export default function ReportsPage() {
     [filteredTasks, filteredProjectColumns, projectFilter],
   );
   const overviewWorkloadScope = useMemo(
-    () => scopeProjectWorkloadInputs(filteredTasks, assignees, users, projectFilter, projectMembers, allProjects),
-    [filteredTasks, assignees, users, projectFilter, projectMembers, allProjects],
+    () => scopeProjectWorkloadInputs(filteredTasks, assignees, statsUsers, projectFilter, projectMembers, allProjects),
+    [filteredTasks, assignees, statsUsers, projectFilter, projectMembers, allProjects],
   );
   const workload = useMemo(
-    () => computeWorkload(overviewWorkloadScope.tasks, overviewWorkloadScope.assignees, overviewWorkloadScope.users, reportNow),
-    [overviewWorkloadScope, reportNow],
+    () => computeWorkload(overviewWorkloadScope.tasks, overviewWorkloadScope.assignees, overviewWorkloadScope.users, reportNow)
+      .filter((row) => seesAll || row.userId === profile?.id),
+    [overviewWorkloadScope, reportNow, seesAll, profile?.id],
   );
   const velocity = useMemo(() => computeVelocity(filteredLogs, 8, overviewTimeZone), [filteredLogs, overviewTimeZone]);
   const overdueTasks = useMemo(() => getOverdueTasks(filteredTasks, users, reportNow), [filteredTasks, users, reportNow]);
@@ -2429,6 +2438,7 @@ export default function ReportsPage() {
 
     // Comment/chat events
     for (const c of comments) {
+      if (!seesAll && !myTaskIds.has(c.taskId)) continue;
       events.push({
         id: `chat-${c.id}`,
         type: "comment",
@@ -2446,7 +2456,7 @@ export default function ReportsPage() {
     // Sort newest first
     events.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     return events.slice(0, 150);
-  }, [filteredLogs, comments, users, tasks, allProjects]);
+  }, [filteredLogs, comments, users, tasks, allProjects, seesAll, myTaskIds]);
 
   const commentCounts = useMemo(() => {
     return comments.reduce<Record<string, number>>((acc, comment) => {
@@ -2567,10 +2577,10 @@ export default function ReportsPage() {
 
   // Filter users by project membership (Part 3)
   const filteredAiUsers = useMemo(() => {
-    if (aiProjectFilter === "all") return users;
+    if (aiProjectFilter === "all") return statsUsers;
     const memberIds = getProjectAllowedUserIds(aiProjectFilter, projectMembers, allProjects);
-    return users.filter((u) => memberIds.has(u.id));
-  }, [aiProjectFilter, users, projectMembers, allProjects]);
+    return statsUsers.filter((u) => memberIds.has(u.id));
+  }, [aiProjectFilter, statsUsers, projectMembers, allProjects]);
 
   const selectableClientTasks = useMemo(() => {
     if (aiProjectFilter === "all") return [] as ReportTaskWithDetails[];
@@ -3475,7 +3485,7 @@ Utilization: ${utilizationScore}%`;
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 {/* Workload Bar Chart */}
                 <div className="flex flex-col rounded-lg border border-slate-200/80 bg-white p-5 shadow-sm">
-                  <p className="text-xs font-semibold text-slate-500">Team workload</p>
+                  <p className="text-xs font-semibold text-slate-500">{seesAll ? "Team workload" : "Your workload"}</p>
                   {workload.length === 0 ? (
                     <p className="mt-4 text-sm text-slate-500">No assigned tasks found.</p>
                   ) : (

@@ -9,7 +9,7 @@ import { REWORK_REASONS } from "@/lib/reworkReasons";
 import { Bars, Chip, Panel, Stats, Table, type Tone } from "./ui";
 import { COLOURS, Columns, Donut, PALETTE, Pareto } from "./charts";
 import {
-  Benchmarks, CapacityCharts, Decisions, escalation, Finances, FlowChart, Forecasts, Meetings, ProjectCharts, RaiseBlocker, TeamCharts,
+  Benchmarks, CapacityCharts, Decisions, escalation, Finances, FlowChart, Forecasts, Meetings, ProjectCharts, RaiseBlocker, TeamCharts, Unaccounted,
 } from "./extra";
 import { BlockerVisuals, CommandVisuals, EarnedValue, HoursVisuals, QualityVisuals, TeamVisuals, WorkflowVisuals } from "./visuals";
 
@@ -224,6 +224,7 @@ function Hours({ r }: Props) {
           { label: "Efficiency", value: pct(r.totals.efficiency), tone: "teal", note: "Estimated hours ÷ actual hours" },
         ]}
       />
+      <Unaccounted r={r} />
       <Panel title="Hours by person" note="Time tasks spent in progress, not a timesheet. When someone has several running at once the time is split between them, so these differ from the man-hours reports.">
         <Bars unit=" h" rows={people.slice(0, 15).map((p, i) => ({ label: p.name, value: p.hours, tone: CYCLE[i % CYCLE.length] }))} />
       </Panel>
@@ -354,7 +355,7 @@ function Capacity({ r, save }: Props) {
   );
 }
 
-function Commit({ label, initial, type, onSave }: { label: string; initial: string; type: "number" | "text"; onSave: (value: string) => Promise<void> }) {
+function Commit({ label, initial, type, onSave }: { label: string; initial: string; type: "number" | "text" | "time"; onSave: (value: string) => Promise<void> }) {
   const [value, setValue] = useState(initial);
   return (
     <input
@@ -376,9 +377,22 @@ function Setup({ r, save }: Props) {
   const [who, setWho] = useState("");
   return (
     <>
-      <Panel title="Average hourly cost" note="One company-wide figure in rupees. Used for the cost of lost hours. Saves when you leave the box.">
-        <Commit label="Average hourly cost in rupees" type="number" initial={r.hourlyCost === null ? "" : String(r.hourlyCost)} onSave={(value) => save({ action: "hourlyCost", value })} />
+      <Panel title="Hourly rate and working day" note="The company average in rupees, and the day everyone works. Each box saves when you leave it.">
+        <div className="flex flex-wrap gap-4">
+          <label className="text-sm text-slate-600">Hourly rate (₹)
+            <span className="mt-1 block"><Commit label="Average hourly cost in rupees" type="number" initial={r.hourlyCost === null ? "" : String(r.hourlyCost)} onSave={(value) => save({ action: "hourlyCost", value })} /></span>
+          </label>
+          {([["start", "Day starts", "time", r.unaccounted.start], ["end", "Day ends", "time", r.unaccounted.end], ["paid", "Paid hours a day", "number", String(r.unaccounted.paid)]] as const).map(([key, label, type, initial]) => (
+            <label key={key} className="text-sm text-slate-600">{label}
+              <span className="mt-1 block">
+                <Commit key={initial} label={label} type={type} initial={initial}
+                  onSave={(value) => save({ action: "workDay", start: r.unaccounted.start, end: r.unaccounted.end, paid: r.unaccounted.paid, [key]: key === "paid" ? Number(value) : value })} />
+              </span>
+            </label>
+          ))}
+        </div>
       </Panel>
+      <Unaccounted r={r} />
       <Panel title="Departments" note="People are compared within their department. Blank uses the job title.">
         <Table head={["Person", "Job title", "Department"]} empty="No people."
           rows={r.users.map((u) => [u.name, u.jobRole || "–", <Commit key={u.id} label={`Department of ${u.name}`} type="text" initial={u.department} onSave={(value) => save({ action: "department", userId: u.id, value })} />])} />
@@ -426,5 +440,5 @@ export const VIEWS: Record<string, { title: string; period: boolean; render: (pr
   benchmarks: { title: "Benchmarks", period: true, render: (p) => <Benchmarks {...p} /> },
   forecasts: { title: "Forecasts", period: false, render: (p) => <Forecasts {...p} /> },
   meetings: { title: "Meetings", period: false, render: (p) => <Meetings {...p} /> },
-  setup: { title: "Setup", period: false, render: (p) => <Setup {...p} /> },
+  setup: { title: "Setup", period: true, render: (p) => <Setup {...p} /> },
 };

@@ -1,5 +1,6 @@
 "use client";
 
+import { AssigneeNames } from "@/components/ui/AssigneeNames";
 import { getHiddenIds, isHiddenTask } from "@/lib/hiddenPeople";
 import Paged from "@/components/ui/Paged";
 import { fetchAllRows } from "@/lib/fetchAll";
@@ -438,7 +439,7 @@ export default function SpreadsheetPage() {
                       const assignees = task.assignees ?? [];
                       if (assignees.length === 0) return task.assigned_user?.name || "Unassigned";
                       if (assignees.length === 1) return assignees[0].name ?? "Unknown";
-                      return `${assignees[0].name ?? "Unknown"} +${assignees.length - 1}`;
+                      return <AssigneeNames names={assignees.map((u) => u.name ?? "Unknown")} />;
                     })()}
                   </td>
                   <td className="px-4 py-2">{task.start_date || "-"}</td>

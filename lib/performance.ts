@@ -6,6 +6,7 @@ import { hiddenUserIds } from "@/lib/hiddenUsers";
 import { computeHours, type HoursInput } from "@/lib/reportHours";
 import { buildExtra } from "@/lib/performanceExtra";
 import { normalizeStatus, STATUS_KEYS } from "@/lib/statusConfig";
+import { DEFAULT_WORK_DAY, unaccountedHours } from "@/lib/unaccounted";
 import { isFmcTeam, isMonitoringAccount, jobTitle } from "@/lib/team";
 
 export const PERIODS = ["today", "week", "month", "quarter", "all"] as const;
@@ -45,8 +46,8 @@ export async function buildReport(db: SupabaseClient, period: Period, fmcOnly = 
   const from = periodStart(period, today);
   const fromTime = from ? startOfDay(from) : 0;
   const inPeriod = (value: string | null | undefined) => Boolean(value) && new Date(value!).getTime() >= fromTime;
-  // The timesheet always needs the last seven days, however short the period.
-  const hoursFrom = from && from > addDays(today, -6) ? addDays(today, -6) : from;
+  // Timers are read for 30 days at least: the timesheet needs a week, and unaccounted hours look back a month.
+  const hoursFrom = from && from > addDays(today, -30) ? addDays(today, -30) : from;
   let setupNeeded = false;
 
   async function all<T>(table: string, columns: string, order = "id", filter?: (query: any) => any) {
@@ -97,7 +98,7 @@ export async function buildReport(db: SupabaseClient, period: Period, fmcOnly = 
     optional<{ task_id: string; hours: number }>("task_estimates", "task_id, hours", "task_id"),
     optional<{ task_id: string; reason: string }>("task_rework_reasons", "task_id, reason", "task_id"),
     optional<{ id: string; user_id: string | null; day: string }>("days_off", "id, user_id, day", "id"),
-    optional<{ hourly_cost: number | null }>("performance_settings", "hourly_cost", "id"),
+    optional<{ hourly_cost: number | null; day_start?: string; day_end?: string; paid_hours?: number }>("performance_settings", "*", "id"),
     optional<{ user_id: string; day: string; done: boolean }>("checklist_items", "user_id, day, done", "id"),
   ]);
   const [decisions, meetings, actions, finances, owners] = await Promise.all([
@@ -170,6 +171,12 @@ export async function buildReport(db: SupabaseClient, period: Period, fmcOnly = 
   const completed = liveTasks.filter((t) => inPeriod(t.completed_at));
   const onTime = (t: Task) => Boolean(t.end_date) && dayOf(t.completed_at!) <= t.end_date!.slice(0, 10);
   const hourlyCost = settings[0]?.hourly_cost == null ? null : Number(settings[0].hourly_cost);
+
+  const workDay = {
+    start: settings[0]?.day_start?.slice(0, 5) ?? DEFAULT_WORK_DAY.start,
+    end: settings[0]?.day_end?.slice(0, 5) ?? DEFAULT_WORK_DAY.end,
+    paid: Number(settings[0]?.paid_hours ?? DEFAULT_WORK_DAY.paid),
+  };
 
   // Time spent redoing work, plus the share of the rest that ran over its estimate.
   const lostShare = (row: { taskId: string; hours: number; rework: number }) => {
@@ -316,6 +323,12 @@ export async function buildReport(db: SupabaseClient, period: Period, fmcOnly = 
     today,
     setupNeeded,
     hourlyCost,
+    // Always our own team, whatever the switch says: the hourly rate is ours.
+    unaccounted: unaccountedHours({
+      people: users.filter((u) => isFmcTeam(u) && !isMonitoringAccount(u.job_role)).map((u) => ({ id: u.id, name: userName.get(u.id)! })),
+      hours: { sessions: assigneeSessions, schedules, workingDates, extensions, projects: liveProjects },
+      daysOff, from, today, now, workDay,
+    }),
     totals: {
       completed: completed.length,
       onTime: percent(completed.filter((t) => t.end_date && onTime(t)).length, completed.filter((t) => t.end_date).length),

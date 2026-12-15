@@ -41,6 +41,16 @@ export async function POST(req: Request) {
     case "hourlyCost":
       result = await db.from("performance_settings").upsert({ id: 1, hourly_cost: number("value") });
       break;
+    case "workDay": {
+      const [start, end, paid] = [text("start"), text("end"), number("paid")];
+      const time = /^([01]\d|2[0-3]):[0-5]\d$/;
+      const hours = (value: string) => Number(value.slice(0, 2)) + Number(value.slice(3)) / 60;
+      if (!time.test(start) || !time.test(end) || !paid || paid > hours(end) - hours(start)) {
+        return json({ error: "The day must end after it starts, and be at least as long as the paid hours." }, 400);
+      }
+      result = await db.from("performance_settings").upsert({ id: 1, day_start: start, day_end: end, paid_hours: paid });
+      break;
+    }
     case "department":
       if (!id("userId")) break;
       result = text("value")

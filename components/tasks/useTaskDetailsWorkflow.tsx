@@ -1,5 +1,6 @@
 "use client";
 
+import { AssigneeNames } from "@/components/ui/AssigneeNames";
 import { getHiddenIds } from "@/lib/hiddenPeople";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
@@ -912,10 +913,9 @@ export function useTaskDetailsWorkflow({
                   const assignees = selectedTaskDetails.assignees ?? [];
                   if (assignees.length === 0) return <p className="text-sm text-slate-600">Unassigned</p>;
                   const names = assignees.map((u) => u.name || "Unknown");
-                  const display = names.length <= 2 ? names.join(", ") : `${names.slice(0, 2).join(", ")} +${names.length - 2} more`;
                   return (
-                    <p className="text-sm text-slate-600" title={names.join(", ")}>
-                      {display}
+                    <p className="text-sm text-slate-600">
+                      <AssigneeNames names={names} />
                     </p>
                   );
                 })()}
