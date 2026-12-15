@@ -296,7 +296,11 @@ export default function ProjectsPage() {
     return projects.filter((project) => {
       const projectNameMatch = project.name.toLowerCase().includes(normalizedProjectSearch);
       const ownerNameMatch = (project.users?.name ?? "").toLowerCase().includes(normalizedProjectSearch);
-      return projectNameMatch || ownerNameMatch;
+      const memberMatch = (project.project_members ?? []).some((member) => {
+        const user = Array.isArray(member.user) ? member.user[0] : member.user;
+        return `${user?.name ?? ""} ${user?.email ?? ""}`.toLowerCase().includes(normalizedProjectSearch);
+      });
+      return projectNameMatch || ownerNameMatch || memberMatch;
     });
   }, [normalizedProjectSearch, projects]);
 
@@ -309,7 +313,7 @@ export default function ProjectsPage() {
           type="search"
           value={projectSearch}
           onChange={(event) => setProjectSearch(event.target.value)}
-          aria-label="Search projects by name or owner"
+          aria-label="Search projects by name or person"
           placeholder="Search projects"
           className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
         />
