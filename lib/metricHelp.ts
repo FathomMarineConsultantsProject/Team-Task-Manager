@@ -61,9 +61,11 @@ export const METRIC_HELP: Record<string, Help> = {
   "Hours spent redoing": { what: "Time spent redoing work that was sent back.", how: "Timer time logged on a task after the moment it was sent back." },
   "Lost hours": LOST,
   "Cost of lost hours": {
-    what: "What the lost hours cost the company.",
-    how: "Lost hours multiplied by the average hourly cost set in Setup. It is the company's cost of wasted time, shown so the team can see it. It is not used for pay.",
+    what: "What the lost hours and overdue hours cost the company.",
+    how: "Lost hours plus overdue hours, multiplied by the average hourly cost set in Setup. Overdue hours: each workday a person's 8 hours are shared between their open tasks, and the share held by tasks past their due date is lost. It is the company's cost of wasted time, shown so the team can see it. It is not used for pay.",
   },
+  "Overdue hours": { what: "Workdays lost to tasks past their due date.", how: "Each workday a person's 8 hours are shared between the tasks they had open. The share held by tasks already past their due date counts as lost, so 200 overdue tasks cost at most one workday a day. Days off and holidays are skipped." },
+  "Hours saved": { what: "Hours won by finishing before the due date.", how: "With an estimate: the estimate minus the hours used. Without one: the working days left before the due date at 8 hours a day, never more than the time the task was given minus the hours it really took. A task with no tracked time saves nothing." },
   "Where the hours went": { what: "How all tracked hours split into useful and lost work.", how: "Lost hours (redoing plus time over estimate) against the rest of the tracked hours, which count as useful work." },
   "How the hours were used": { what: "How a project's tracked hours split into useful and lost work.", how: "Same split as Where the hours went, for this project only." },
   "Rework by cause": { what: "Why work was sent back.", how: "Counts the reason chosen when a task was sent back. The line is the running share, so the few causes behind most rework stand out." },

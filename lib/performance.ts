@@ -8,7 +8,7 @@ import { buildExtra } from "@/lib/performanceExtra";
 import { normalizeStatus, STATUS_KEYS } from "@/lib/statusConfig";
 import { isFmcTeam, isMonitoringAccount, jobTitle } from "@/lib/team";
 
-export const PERIODS = ["today", "week", "month", "quarter", "all"] as const;
+export const PERIODS = ["today", "week", "month", "quarter", "year", "all"] as const;
 export type Period = (typeof PERIODS)[number];
 
 const DAY = 86_400_000;
@@ -16,12 +16,20 @@ const startOfDay = (day: string) => new Date(`${day}T00:00:00+05:30`).getTime();
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 const weekday = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay();
 const mondayOf = (day: string) => addDays(day, -((weekday(day) + 6) % 7));
+/** Working days after `from`, up to and including `to`. Zero when `to` is not later. */
+function weekdaysBetween(from: string, to: string) {
+  let count = 0;
+  for (let day = addDays(from, 1); day <= to && count < 400; day = addDays(day, 1)) if (![0, 6].includes(weekday(day))) count++;
+  return count;
+}
+const WORKDAY_HOURS = 8;
 
 function periodStart(period: Period, today: string) {
   if (period === "all") return null;
   if (period === "today") return today;
   if (period === "week") return mondayOf(today);
   if (period === "month") return `${today.slice(0, 7)}-01`;
+  if (period === "year") return `${today.slice(0, 4)}-01-01`;
   const month = Math.floor((Number(today.slice(5, 7)) - 1) / 3) * 3 + 1;
   return `${today.slice(0, 4)}-${String(month).padStart(2, "0")}-01`;
 }
@@ -178,6 +186,56 @@ export async function buildReport(db: SupabaseClient, period: Period, fmcOnly = 
     return row.rework + (est && total > est ? (row.hours - row.rework) * ((total - est) / total) : 0);
   };
 
+  // Hours saved by finishing early. With an estimate it is the estimate minus the hours used.
+  // Without one it is the working days left before the due date, never more than the unused part of the time the task was given.
+  const savedOn = (t: Task) => {
+    const total = everyHour.get(t.id) ?? 0;
+    // Finishing with no time tracked at all is not a saving, it is missing data.
+    if (total <= 0) return 0;
+    const est = estimate.get(t.id);
+    const sharers = Math.max(1, assignees.get(t.id)?.size ?? 1);
+    if (est) return Math.max(0, est - total) / sharers;
+    if (!t.end_date || !t.completed_at || !t.created_at) return 0;
+    const due = t.end_date.slice(0, 10);
+    const early = weekdaysBetween(dayOf(t.completed_at), due);
+    const given = Math.max(1, weekdaysBetween(dayOf(t.created_at), due));
+    // The time given, less what was really used, so a quick task cannot claim a whole calendar of savings.
+    const unused = Math.max(0, given * WORKDAY_HOURS - total);
+    return Math.min(early * WORKDAY_HOURS, unused) / sharers;
+  };
+
+  // Hours lost to being overdue. Each working day, a person's 8 hours are shared out between the tasks they had open,
+  // and the share belonging to tasks already past their due date is lost. So 200 overdue tasks cost at most one workday a day.
+  const dayNumber = (day: string) => Math.floor(Date.parse(`${day}T00:00:00Z`) / DAY);
+  const todayNumber = dayNumber(today);
+  const holidayNumbers = new Set(daysOff.filter((d) => !d.user_id).map((d) => dayNumber(d.day)));
+  const overdueHoursFor = (tasks: Task[], off: Set<string>) => {
+    const dated = tasks.filter((t) => t.created_at && (!isDone(t) || t.completed_at));
+    if (!dated.length) return 0;
+    const start = from ? dayNumber(from) : Math.min(...dated.map((t) => dayNumber(dayOf(t.created_at!))));
+    const length = todayNumber - start + 1;
+    if (length <= 0) return 0;
+    const open = new Array<number>(length).fill(0);
+    const late = new Array<number>(length).fill(0);
+    for (const t of dated) {
+      const first = Math.max(start, dayNumber(dayOf(t.created_at!)));
+      const last = t.completed_at ? Math.min(todayNumber, dayNumber(dayOf(t.completed_at)) - 1) : todayNumber;
+      const due = t.end_date ? dayNumber(t.end_date.slice(0, 10)) : null;
+      for (let d = first; d <= last; d++) {
+        open[d - start]++;
+        if (due !== null && due < d) late[d - start]++;
+      }
+    }
+    const offNumbers = new Set([...off].map(dayNumber));
+    let lost = 0;
+    for (let i = 0; i < length; i++) {
+      const d = start + i;
+      if (![1, 2, 3, 4, 5].includes((d + 4) % 7) || holidayNumbers.has(d) || offNumbers.has(d) || !open[i]) continue;
+      lost += WORKDAY_HOURS * (late[i] / open[i]);
+    }
+    return lost;
+  };
+
   const departmentOf = new Map(departments.map((d) => [d.user_id, d.department]));
   const openSessionSince = new Map(sessions.filter((s) => !s.ended_at).map((s) => [s.task_id, s.started_at]));
   const nextDays = Array.from({ length: 14 }, (_, i) => addDays(today, i)).filter((d) => ![0, 6].includes(weekday(d)));
@@ -211,6 +269,9 @@ export async function buildReport(db: SupabaseClient, period: Period, fmcOnly = 
       sentBack: new Set(sentBack.filter((l) => assignees.get(l.task_id)?.has(user.id)).map((l) => l.task_id)).size,
       hours: round(hours.reduce((sum, h) => sum + h.hours, 0)),
       lostHours: round(hours.reduce((sum, h) => sum + lostShare(h), 0)),
+      overdueHours: round(overdueHoursFor(mine, off)),
+      savedHours: round(done.reduce((sum, t) => sum + savedOn(t), 0)),
+      tasks: mine.length,
       score: null as number | null,
       today: {
         finished: mine.filter((t) => t.completed_at && dayOf(t.completed_at) === today).map((t) => t.title ?? "Untitled"),
@@ -341,6 +402,8 @@ export async function buildReport(db: SupabaseClient, period: Period, fmcOnly = 
       reworkHours: round([...reworkHours.values()].reduce((sum, h) => sum + h, 0)),
       blockers: blockers.filter((b) => taskById.has(b.task_id)).length,
       lostHours,
+      overdueHours: round(people.reduce((sum, p) => sum + p.overdueHours, 0)),
+      savedHours: round(people.reduce((sum, p) => sum + p.savedHours, 0)),
       efficiency: percent(earned, actualOnEstimated),
       estimatedTasks: estimated.length,
       undated: liveTasks.filter((t) => isDone(t) && !t.completed_at).length,

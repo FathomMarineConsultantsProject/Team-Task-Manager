@@ -23,6 +23,7 @@ const CYCLE: Tone[] = ["blue", "violet", "teal", "amber", "pink", "green"];
 const stage = (status: string) => getWorkflowStatusLabel(normalizeStatus(status));
 const pct = (value: number | null) => (value === null ? "–" : `${value}%`);
 const money = (hours: number, rate: number | null) => (rate === null ? "–" : `₹${Math.round(hours * rate).toLocaleString("en-IN")}`);
+const net = (hours: number, rate: number | null) => (rate === null ? "–" : `${hours < 0 ? "-" : "+"}${money(Math.abs(hours), rate)}`);
 const taskLink = (t: { projectId: string; title: string }) => (
   <Link href={`/project/${t.projectId}/board`} className="font-medium text-slate-900 underline-offset-2 hover:underline">{t.title}</Link>
 );
@@ -107,7 +108,7 @@ function Command({ r, save }: Props) {
           { label: "Hours tracked", value: t.hours, tone: "violet" },
           { label: "Rework rate", value: pct(t.reworkRate), tone: "amber", note: "Finished tasks that were sent back" },
           { label: "Waiting on input", value: t.blockers, tone: "pink" },
-          { label: "Cost of lost hours", value: money(t.lostHours, r.hourlyCost), tone: "red", note: r.hourlyCost === null ? "Add the hourly cost in Setup" : `${t.lostHours} hours` },
+          { label: "Cost of lost hours", value: money(t.lostHours + t.overdueHours, r.hourlyCost), tone: "red", note: r.hourlyCost === null ? "Add the hourly cost in Setup" : `${Math.round((t.lostHours + t.overdueHours) * 10) / 10} hours` },
           { label: "Efficiency", value: pct(t.efficiency), tone: "teal", note: t.estimatedTasks ? `${t.estimatedTasks} estimated tasks` : <>No estimates yet. Add them in <Link href="/performance/setup" className="font-semibold underline">Setup, Estimated hours</Link>.</> },
         ]}
       />
@@ -168,7 +169,7 @@ function Team({ r }: Props) {
             <span key="n" className="font-semibold text-slate-900">{p.name}</span>,
             p.department,
             p.score === null ? <span className="text-slate-500">Too few</span> : <Chip tone={p.score >= 75 ? "green" : p.score >= 50 ? "amber" : "red"}>{p.score}</Chip>,
-            p.done, pct(p.onTime), pct(p.firstTime), p.sentBack, p.overdue, p.hours, money(p.lostHours, r.hourlyCost),
+            p.done, pct(p.onTime), pct(p.firstTime), p.sentBack, p.overdue, p.hours, money(p.lostHours + p.overdueHours, r.hourlyCost),
           ])}
         />
       </Panel>
@@ -221,6 +222,8 @@ function Hours({ r }: Props) {
           { label: "Hours tracked", value: r.totals.hours, tone: "violet" },
           { label: "Hours spent redoing", value: r.totals.reworkHours, tone: "amber" },
           { label: "Lost hours", value: r.totals.lostHours, tone: "red", note: "After a send-back, plus time over estimate" },
+          { label: "Overdue hours", value: r.totals.overdueHours, tone: "red", note: "Workdays spent with tasks past their due date" },
+          { label: "Hours saved", value: r.totals.savedHours, tone: "teal", note: "Tasks finished before the due date" },
           { label: "Efficiency", value: pct(r.totals.efficiency), tone: "teal", note: r.totals.estimatedTasks ? `Estimated hours ÷ actual hours, ${r.totals.estimatedTasks} estimated tasks` : <>No estimates yet. Add them in <Link href="/performance/setup" className="font-semibold underline">Setup, Estimated hours</Link>.</> },
         ]}
       />
@@ -229,17 +232,17 @@ function Hours({ r }: Props) {
       </Panel>
       <HoursVisuals r={r} />
       <Panel
-        title="Cost of lost hours"
+        title="Cost and profit of hours"
         note={r.hourlyCost === null ? "Add the average hourly cost in Setup to see money." : `At ₹${r.hourlyCost.toLocaleString("en-IN")} an hour.`}
-        help={r.hourlyCost === null ? undefined : `Example: ${r.totals.lostHours} lost hours at ₹${r.hourlyCost.toLocaleString("en-IN")} an hour is ${money(r.totals.lostHours, r.hourlyCost)}. Everyone with tracked time is listed, including people with no lost hours.`}
+        help={r.hourlyCost === null ? undefined : `Lost hours cost the company money, and so do overdue hours: each workday a person's 8 hours are shared between their open tasks, and the share held by tasks past their due date is lost. Hours saved by finishing before the due date are profit. Net is profit minus cost. Saved hours use the estimate when there is one, otherwise the working days left before the due date at 8 hours a day, never more than the time the task was given minus the hours it really took. Everyone is listed, including people with no tracked time.`}
       >
         <Table
-          head={["Person", "Lost hours", "Tracked hours", "Cost"]}
-          empty="No tracked hours in this period."
+          head={["Person", "Tasks open / total", "Tracked hours", "Lost hours", "Overdue hours", "Cost of lost and overdue hours", "Hours saved", "Profit", "Net"]}
+          empty="No one to show in this period."
           rows={[
-            ...r.people.filter((p) => p.hours || p.lostHours).sort((a, b) => a.name.localeCompare(b.name)).map((p) => [p.name, p.lostHours, p.hours, money(p.lostHours, r.hourlyCost)]),
-            ...(r.people.some((p) => p.hours || p.lostHours)
-              ? [[<strong key="all">Whole company</strong>, <strong key="l">{Math.round(r.people.reduce((n, p) => n + p.lostHours, 0) * 10) / 10}</strong>, <strong key="h">{Math.round(r.people.reduce((n, p) => n + p.hours, 0) * 10) / 10}</strong>, <strong key="c">{money(r.people.reduce((n, p) => n + p.lostHours, 0), r.hourlyCost)}</strong>]]
+            ...[...r.people].sort((a, b) => a.name.localeCompare(b.name)).map((p) => [p.name, `${p.open} / ${p.tasks}`, p.hours, p.lostHours, p.overdueHours, money(p.lostHours + p.overdueHours, r.hourlyCost), p.savedHours, money(p.savedHours, r.hourlyCost), net(p.savedHours - p.lostHours - p.overdueHours, r.hourlyCost)]),
+            ...(r.people.length
+              ? [[<strong key="all">Whole company</strong>, <strong key="t">{r.people.reduce((n, p) => n + p.open, 0)} / {r.people.reduce((n, p) => n + p.tasks, 0)}</strong>, <strong key="h">{Math.round(r.people.reduce((n, p) => n + p.hours, 0) * 10) / 10}</strong>, <strong key="l">{Math.round(r.people.reduce((n, p) => n + p.lostHours, 0) * 10) / 10}</strong>, <strong key="o">{Math.round(r.people.reduce((n, p) => n + p.overdueHours, 0) * 10) / 10}</strong>, <strong key="c">{money(r.people.reduce((n, p) => n + p.lostHours + p.overdueHours, 0), r.hourlyCost)}</strong>, <strong key="s">{Math.round(r.people.reduce((n, p) => n + p.savedHours, 0) * 10) / 10}</strong>, <strong key="p">{money(r.people.reduce((n, p) => n + p.savedHours, 0), r.hourlyCost)}</strong>, <strong key="n">{net(r.people.reduce((n, p) => n + p.savedHours - p.lostHours - p.overdueHours, 0), r.hourlyCost)}</strong>]]
               : []),
           ]}
         />

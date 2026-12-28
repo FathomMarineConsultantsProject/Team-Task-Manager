@@ -7,7 +7,7 @@ import { FmcSwitch, useFmcOnly } from "@/components/ui/FmcSwitch";
 import type { Period, Report } from "@/lib/performance";
 import { useIsSuperAdmin, usePerformanceApi } from "@/lib/performanceClient";
 
-const LABELS: Record<Period, string> = { today: "Today", week: "This week", month: "This month", quarter: "This quarter", all: "All time" };
+const LABELS: Record<Period, string> = { today: "Today", week: "This week", month: "This month", quarter: "This quarter", year: "This year", all: "All time" };
 // Reports take a few seconds to build, so switching screens reuses the last one for five minutes.
 const cache = new Map<string, { at: number; report: Report }>();
 

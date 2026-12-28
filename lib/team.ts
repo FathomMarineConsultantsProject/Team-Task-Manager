@@ -14,7 +14,8 @@ export const isMonitoringAccount = (title: string | null | undefined) =>
 const FMC_TITLES = new Set(["software engineer", "3d and filmmaking", "designer", "hr", "hr lead"]);
 
 export function isFmcTeam(user: { job_role: string | null; email: string | null }) {
-  const title = jobTitle(user.job_role).toLowerCase();
+  // A note in brackets, as in "3D and Filmmaking ( Manager Project Implementation)", is not part of the title.
+  const title = jobTitle((user.job_role ?? "").replace(/\(.*$/, "")).toLowerCase();
   // Other companies have a CEO too, so ours is told apart by the address.
   return FMC_TITLES.has(title) || (title === "ceo" && /@fmc(\.com)?$/i.test((user.email ?? "").trim()));
 }
