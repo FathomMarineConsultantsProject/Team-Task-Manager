@@ -7,7 +7,7 @@ import WorkdayExtensionModal from "./WorkdayExtensionModal";
 import ScheduleChangeReasonField from "./ScheduleChangeReasonField";
 import type { TaskWorkingSchedule } from "@/lib/manHours";
 import { addDaysToDateOnly, compareDateOnly, listDateOnlyRange } from "@/lib/projectDateTime";
-import { HISTORICAL_REASON_MESSAGE, isHistoricalReasonRequired } from "@/lib/scheduleChangeReason";
+import { DUE_DATE_APPROVAL_REQUIRED, HISTORICAL_REASON_MESSAGE, isHistoricalReasonRequired } from "@/lib/scheduleChangeReason";
 
 type Props = {
   taskId: string;
@@ -67,6 +67,7 @@ export default function TaskWorkingScheduleSection({
   const [reasonRequired, setReasonRequired] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const [extensionOpen, setExtensionOpen] = useState(false);
 
   useEffect(() => {
@@ -80,6 +81,7 @@ export default function TaskWorkingScheduleSection({
     }
     setSaving(true);
     setError(null);
+    setInfo(null);
     try {
       const token = await getAccessToken();
       if (!token) throw new Error("Please sign in again.");
@@ -92,6 +94,19 @@ export default function TaskWorkingScheduleSection({
       if (isHistoricalReasonRequired(data)) {
         setReasonRequired(true);
         setError(HISTORICAL_REASON_MESSAGE);
+        return;
+      }
+      if (data.code === DUE_DATE_APPROVAL_REQUIRED) {
+        setReasonRequired(true);
+        setError(data.error ?? "Write why you need the new dates.");
+        return;
+      }
+      if (response.status === 202 && data.requested) {
+        // Not saved yet: the CEO has to approve it, so the calendar goes back to the dates that are still in force.
+        setInfo(data.message ?? "Sent to the CEO.");
+        setReasonRequired(false);
+        setReason("");
+        if (schedule) setDates(initialDatesFor(schedule, startDate, dueDate));
         return;
       }
       if (!response.ok) throw new Error(data.error ?? "Unable to save the working schedule.");
@@ -175,6 +190,7 @@ export default function TaskWorkingScheduleSection({
               <button type="button" onClick={onRetry} className="mt-2 text-xs font-semibold text-blue-700">Retry</button>
             </div>
           ) : null}
+          {info ? <p role="status" className="text-sm font-medium text-emerald-700">{info}</p> : null}
           {error && !(reasonRequired && !reason.trim()) ? <p role="alert" className="text-sm font-medium text-red-600">{error}</p> : null}
           {schedule ? <WorkdayExtensionModal isOpen={extensionOpen} taskTitle={taskTitle} schedule={schedule} getAccessToken={getAccessToken} onClose={() => setExtensionOpen(false)} onChanged={onExtensionChanged} /> : null}
         </div>

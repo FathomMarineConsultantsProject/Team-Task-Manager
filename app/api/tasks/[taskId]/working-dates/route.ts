@@ -1,4 +1,5 @@
 import { addDaysToDateOnly, compareDateOnly, isDateOnly, projectLocalDateTimeToUtc } from "@/lib/projectDateTime";
+import { announceDateChange, currentWorkingDates, DUE_DATE_APPROVAL_REQUIRED, gateDueDateChange, mayChangeDueDates } from "@/lib/dueDateRequests";
 import { historicalReasonRequiredResponse } from "@/lib/scheduleChangeReason";
 import { getAuthenticatedUser, jsonNoStore } from "../../reviewWorkflow";
 
@@ -30,6 +31,19 @@ function rpcErrorStatus(code?: string) {
   if (code === "P0003" || code === "23505") return 409;
   if (code === "22023" || code === "22P02") return 400;
   return 500;
+}
+
+type DateGate = Awaited<ReturnType<typeof gateDueDateChange>>;
+
+/** The response for a change that is not applied straight away, or null when it can go ahead. */
+function gateResponse(gate: DateGate) {
+  if (gate.kind === "forbidden") return jsonNoStore({ error: gate.message }, 403);
+  if (gate.kind === "already_pending") return jsonNoStore({ error: gate.message }, 409);
+  if (gate.kind === "needs_reason") {
+    return jsonNoStore({ code: DUE_DATE_APPROVAL_REQUIRED, requiresReason: true, error: gate.message, message: gate.message }, 409);
+  }
+  if (gate.kind === "requested") return jsonNoStore({ requested: true, message: gate.message }, 202);
+  return null;
 }
 
 function logOptionalQueryError(req: Request, taskId: string, query: string, error: unknown) {
@@ -144,6 +158,9 @@ export async function GET(req: Request, { params }: RouteContext) {
       }
     }
 
+    // Who changed the dates, and why, is for the CEO and super admins only.
+    const canSeeHistory = await mayChangeDueDates(adminClient, user.id);
+
     const historyByDate = new Map<string, Array<{
       id: string;
       changeType: "WORKING_DATE_ADDED" | "WORKING_DATE_REMOVED" | "WORK_HOURS_EXTENDED" | "WORK_HOURS_CHANGED" | "WORK_HOURS_CANCELLED";
@@ -181,6 +198,7 @@ export async function GET(req: Request, { params }: RouteContext) {
       changedAt: row.created_at,
     }));
     historyByDate.forEach((history) => history.sort((a, b) => Date.parse(b.changedAt) - Date.parse(a.changedAt)));
+    if (!canSeeHistory) historyByDate.clear();
 
     const extensionByDate = new Map(extensions.map((extension) => [extension.workDate, extension]));
     const dateDetails: Record<string, {
@@ -343,6 +361,10 @@ export async function PUT(req: Request, { params }: RouteContext) {
     const { user, adminClient } = await getAuthenticatedUser(req);
     if (!user) return jsonNoStore({ error: "You must be signed in to update task working dates." }, 401);
 
+    const before = await currentWorkingDates(adminClient, taskId);
+    const blocked = gateResponse(await gateDueDateChange(adminClient, user.id, taskId, workingDates, typeof body.reason === "string" ? body.reason : null));
+    if (blocked) return blocked;
+
     const { data, error } = await adminClient.rpc("replace_task_working_dates_and_boundaries", {
       p_task_id: taskId,
       p_dates: [...new Set(workingDates)],
@@ -351,6 +373,7 @@ export async function PUT(req: Request, { params }: RouteContext) {
     });
     if (isHistoricalReasonError(error)) return jsonNoStore(historicalReasonRequiredResponse(), 409);
     if (error) return jsonNoStore({ error: error.message }, rpcErrorStatus(error.code));
+    await announceDateChange(adminClient, user.id, taskId, before, workingDates);
     return jsonNoStore(data);
   } catch (error) {
     return jsonNoStore({ error: error instanceof Error ? error.message : "Failed to update task working dates." }, 500);
@@ -377,6 +400,25 @@ export async function PATCH(req: Request, { params }: RouteContext) {
     const { user, adminClient } = await getAuthenticatedUser(req);
     if (!user) return jsonNoStore({ error: "You must be signed in to update this task." }, 401);
 
+    const before = await currentWorkingDates(adminClient, taskId);
+    const gate = await gateDueDateChange(adminClient, user.id, taskId, workingDates, typeof body.reason === "string" ? body.reason : null);
+    const blocked = gateResponse(gate);
+    if (blocked) {
+      // A request still lets the title and description change now. Only the dates wait for the CEO.
+      if (gate.kind === "requested") {
+        const kept = await adminClient.rpc("update_task_with_schedule", {
+          p_task_id: taskId,
+          p_title: title,
+          p_description: typeof body.description === "string" ? body.description : null,
+          p_dates: before,
+          p_actor_id: user.id,
+          p_reason: null,
+        });
+        if (kept.error) return jsonNoStore({ error: kept.error.message }, rpcErrorStatus(kept.error.code));
+      }
+      return blocked;
+    }
+
     const { data, error } = await adminClient.rpc("update_task_with_schedule", {
       p_task_id: taskId,
       p_title: title,
@@ -387,6 +429,7 @@ export async function PATCH(req: Request, { params }: RouteContext) {
     });
     if (isHistoricalReasonError(error)) return jsonNoStore(historicalReasonRequiredResponse(), 409);
     if (error) return jsonNoStore({ error: error.message }, rpcErrorStatus(error.code));
+    await announceDateChange(adminClient, user.id, taskId, before, workingDates);
     return jsonNoStore(data);
   } catch (error) {
     return jsonNoStore({ error: error instanceof Error ? error.message : "Failed to update task." }, 500);

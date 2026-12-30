@@ -37,7 +37,7 @@ const myWork: NavGroup = {
   heading: "My work",
   tile: "bg-sky-100 text-sky-700",
   activeTile: "bg-sky-500 text-black",
-  links: [{ label: "Home", href: "/dashboard", icon: "home" }, { label: "My checklist", href: "/checklist", icon: "check" }, { label: "My progress", href: "/my-progress", icon: "chart" }],
+  links: [{ label: "Home", href: "/dashboard", icon: "home" }, { label: "My checklist", href: "/checklist", icon: "check" }, { label: "My progress", href: "/my-progress", icon: "chart" }, { label: "Date requests", href: "/due-date-requests", icon: "clock" }],
 };
 const performance: NavGroup = {
   heading: "Performance",

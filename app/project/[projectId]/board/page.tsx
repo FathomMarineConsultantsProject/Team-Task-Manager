@@ -40,7 +40,7 @@ import WorkdayExtensionModal from "@/components/tasks/WorkdayExtensionModal";
 import ScheduleChangeReasonField from "@/components/tasks/ScheduleChangeReasonField";
 import type { TaskWorkingSchedule } from "@/lib/manHours";
 import { COLUMN_COLORS, COLUMN_COLOR_KEYS, type ColumnColorKey } from "@/lib/columnColors";
-import { HISTORICAL_REASON_MESSAGE, isHistoricalReasonRequired } from "@/lib/scheduleChangeReason";
+import { DUE_DATE_APPROVAL_REQUIRED, HISTORICAL_REASON_MESSAGE, isHistoricalReasonRequired } from "@/lib/scheduleChangeReason";
 import {
   addDaysToDateOnly,
   compareDateOnly,
@@ -2823,6 +2823,16 @@ export default function ProjectBoardPage() {
       if (isHistoricalReasonRequired(result)) {
         setEditScheduleReasonRequired(true);
         setEditScheduleReasonError(HISTORICAL_REASON_MESSAGE);
+        return;
+      }
+      if (result.code === DUE_DATE_APPROVAL_REQUIRED) {
+        setEditScheduleReasonRequired(true);
+        setEditScheduleReasonError(result.error ?? "Write why you need the new dates.");
+        return;
+      }
+      if (response.status === 202 && (result as { requested?: boolean }).requested) {
+        showBoardNotice((result as { message?: string }).message ?? "Sent to the CEO.");
+        closeEditTask();
         return;
       }
       if (!response.ok) throw new Error(result.error ?? "Failed to update task.");

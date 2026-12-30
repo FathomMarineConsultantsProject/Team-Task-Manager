@@ -18,6 +18,7 @@ import TaskWorkingScheduleSection from "@/components/tasks/TaskWorkingScheduleSe
 import TaskCheckpoints from "@/components/tasks/TaskCheckpoints";
 import type { TaskWorkingSchedule } from "@/lib/manHours";
 import useTaskWorkingSchedule from "@/lib/useTaskWorkingSchedule";
+import { useIsSuperAdmin } from "@/lib/performanceClient";
 import type { LiveTaskManHoursSummary } from "@/lib/useProjectManHours";
 import { DEFAULT_PROJECT_TIME_ZONE, DEFAULT_PROJECT_WORKDAY_END, formatProjectDate, isDateOnly } from "@/lib/projectDateTime";
 
@@ -280,6 +281,8 @@ export function useTaskDetailsWorkflow({
   manHoursByTaskId,
 }: WorkflowOptions) {
   const [selectedTaskDetails, setSelectedTaskDetails] = useState<TaskDetailsState | null>(null);
+  // Who moved, assigned or re-dated a task is for the CEO and super admins only.
+  const canSeeHistory = useIsSuperAdmin() === true;
   const [taskLogs, setTaskLogs] = useState<TaskLogEntry[]>([]);
   const [logsLoading, setLogsLoading] = useState(false);
   const [taskUpdates, setTaskUpdates] = useState<TaskUpdateEntry[]>([]);
@@ -471,6 +474,11 @@ export function useTaskDetailsWorkflow({
         };
       });
 
+      if (!canSeeHistory) {
+        setTaskLogs([]);
+        return;
+      }
+
       const { data: logsData, error: logsError } = await supabase
         .from("task_logs")
         .select("*")
@@ -513,7 +521,7 @@ export function useTaskDetailsWorkflow({
     } finally {
       setLogsLoading(false);
     }
-  }, [supabase, taskId]);
+  }, [canSeeHistory, supabase, taskId]);
 
   useEffect(() => {
     if (taskId) {
@@ -1126,6 +1134,7 @@ export function useTaskDetailsWorkflow({
               )}
             </div>
 
+            {canSeeHistory && (
             <div>
               <p className="text-xs font-semibold text-slate-400">Activity timeline</p>
               <div className="mt-3 max-h-[200px] overflow-y-auto pr-2 space-y-0">
@@ -1151,6 +1160,7 @@ export function useTaskDetailsWorkflow({
                 )}
               </div>
             </div>
+            )}
           </div>
         )}
       </Modal>

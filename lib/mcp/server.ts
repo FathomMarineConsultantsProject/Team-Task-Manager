@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { z } from "zod";
+import { registerDateRequestTools } from "./dateRequests";
 import { registerManageTools } from "./manage";
 import { registerPerformanceTools } from "./performance";
 
@@ -466,6 +467,7 @@ export function buildServer(context: Context) {
 
   registerManageTools(server, context);
   registerPerformanceTools(server, context);
+  registerDateRequestTools(server, context);
 
   return server;
 }

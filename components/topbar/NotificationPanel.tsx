@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bell, Check, CheckCheck, MessageSquare, AtSign, UserPlus } from "lucide-react";
+import { Bell, CalendarCheck, CalendarClock, CalendarX, CheckCheck, MessageSquare, AtSign, UserPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAppData } from "@/components/providers/AppDataProvider";
 import Avatar from "@/components/ui/Avatar";
@@ -29,6 +29,11 @@ const ICON_MAP: Record<string, typeof MessageSquare> = {
   comment: MessageSquare,
   mention: AtSign,
   assigned: UserPlus,
+  date_request: CalendarClock,
+  date_changed: CalendarClock,
+  date_approved: CalendarCheck,
+  date_rejected: CalendarX,
+  date_review: MessageSquare,
 };
 
 function timeAgo(dateStr: string): string {
@@ -193,6 +198,13 @@ export default function NotificationPanel() {
   const handleNotificationClick = useCallback(async (notif: NotificationRow) => {
     if (!notif.is_read) {
       void markAsRead(notif.id);
+    }
+
+    // A date request goes to the page where the CEO answers it.
+    if (notif.type === "date_request") {
+      router.push("/due-date-requests");
+      setIsOpen(false);
+      return;
     }
 
     // Navigate to project board — the task detail will be accessible there
