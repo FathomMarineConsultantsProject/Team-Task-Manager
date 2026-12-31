@@ -63,6 +63,7 @@ export async function POST(req: Request, { params }: RouteContext) {
       status_key?: string;
       colorKey?: string;
       trackManHours?: boolean;
+      finalDone?: boolean;
     };
 
     const title = (body.title ?? "").trim();
@@ -79,9 +80,11 @@ export async function POST(req: Request, { params }: RouteContext) {
       return jsonResponse({ error: "Track Man-Hours must be on or off." }, 400);
     }
 
-    const statusKey = body.status_key && ALLOWED_STATUS_KEYS.includes(body.status_key)
-      ? body.status_key
-      : "in_progress";
+    const statusKey = body.finalDone === true
+      ? "done"
+      : body.status_key && ALLOWED_STATUS_KEYS.includes(body.status_key)
+        ? body.status_key
+        : "in_progress";
     const trackManHours = statusKey === "todo" || statusKey === "done"
       ? false
       : body.trackManHours;

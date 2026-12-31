@@ -566,6 +566,9 @@ function ColumnAppearanceFields({
   trackManHours,
   onTrackManHoursChange,
   trackingLockedReason,
+  finalDone,
+  onFinalDoneChange,
+  finalDoneLockedReason,
   disabled,
 }: {
   color: ColumnColorKey;
@@ -573,6 +576,9 @@ function ColumnAppearanceFields({
   trackManHours: boolean;
   onTrackManHoursChange: (value: boolean) => void;
   trackingLockedReason?: string;
+  finalDone: boolean;
+  onFinalDoneChange: (value: boolean) => void;
+  finalDoneLockedReason?: string;
   disabled?: boolean;
 }) {
   return (
@@ -625,6 +631,29 @@ function ColumnAppearanceFields({
           ))}
         </div>
       </fieldset>
+
+      <fieldset disabled={disabled || Boolean(finalDoneLockedReason)} className="border-0 p-0">
+        <legend className="text-xs font-semibold text-slate-600">Final Done column</legend>
+        <p className="mt-1 text-xs leading-5 text-slate-500">
+          {finalDoneLockedReason ?? "Tasks moved into this column are marked as done."}
+        </p>
+        <div className="mt-2 inline-flex overflow-hidden rounded-md border border-slate-300" aria-label="Final Done column">
+          {[false, true].map((value) => (
+            <button
+              key={String(value)}
+              type="button"
+              aria-label={`Final Done column ${value ? "On" : "Off"}`}
+              aria-pressed={finalDone === value}
+              onClick={() => onFinalDoneChange(value)}
+              className={`min-w-20 border-r border-slate-300 px-4 py-2 text-sm font-semibold last:border-r-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-900 ${
+                finalDone === value ? "bg-slate-100 text-slate-950" : "bg-white text-slate-500 hover:bg-slate-50"
+              }`}
+            >
+              {value ? "On" : "Off"}
+            </button>
+          ))}
+        </div>
+      </fieldset>
     </div>
   );
 }
@@ -653,6 +682,7 @@ export default function ProjectBoardPage() {
   const [addColumnTitle, setAddColumnTitle] = useState("");
   const [addColumnColor, setAddColumnColor] = useState<ColumnColorKey>("indigo");
   const [addColumnTracksHours, setAddColumnTracksHours] = useState(true);
+  const [addColumnFinalDone, setAddColumnFinalDone] = useState(false);
   const [addColumnError, setAddColumnError] = useState<string | null>(null);
   const [isAddingColumn, setIsAddingColumn] = useState(false);
 
@@ -660,6 +690,7 @@ export default function ProjectBoardPage() {
   const [editColumnTitle, setEditColumnTitle] = useState("");
   const [editColumnColor, setEditColumnColor] = useState<ColumnColorKey>("indigo");
   const [editColumnTracksHours, setEditColumnTracksHours] = useState(true);
+  const [editColumnFinalDone, setEditColumnFinalDone] = useState(false);
   const [editColumnError, setEditColumnError] = useState<string | null>(null);
   const [isEditingColumn, setIsEditingColumn] = useState(false);
   const [boardNotice, setBoardNotice] = useState<{ title: string; detail: string } | null>(null);
@@ -3149,6 +3180,7 @@ export default function ProjectBoardPage() {
           title,
           colorKey: addColumnColor,
           trackManHours: addColumnTracksHours,
+          finalDone: addColumnFinalDone,
         }),
       });
 
@@ -3164,6 +3196,7 @@ export default function ProjectBoardPage() {
       setAddColumnTitle("");
       setAddColumnColor("indigo");
       setAddColumnTracksHours(true);
+      setAddColumnFinalDone(false);
     } catch (err) {
       setAddColumnError(err instanceof Error ? err.message : "Failed to create column.");
     } finally {
@@ -3201,6 +3234,7 @@ export default function ProjectBoardPage() {
           title,
           colorKey: editColumnColor,
           trackManHours: editColumnTracksHours,
+          finalDone: editColumnFinalDone,
         }),
       });
 
@@ -3745,6 +3779,7 @@ export default function ProjectBoardPage() {
                     setEditColumnTitle(colDef.title);
                     setEditColumnColor(colDef.color_key);
                     setEditColumnTracksHours(colDef.track_man_hours);
+                    setEditColumnFinalDone(colDef.status_key === "done");
                     setEditColumnError(null);
                   }
                 }}
@@ -4590,6 +4625,9 @@ export default function ProjectBoardPage() {
             onColorChange={setAddColumnColor}
             trackManHours={addColumnTracksHours}
             onTrackManHoursChange={setAddColumnTracksHours}
+            trackingLockedReason={addColumnFinalDone ? "Off. Completed tasks do not track time." : undefined}
+            finalDone={addColumnFinalDone}
+            onFinalDoneChange={setAddColumnFinalDone}
             disabled={isAddingColumn}
           />
 
@@ -4608,6 +4646,7 @@ export default function ProjectBoardPage() {
                 setAddColumnTitle("");
                 setAddColumnColor("indigo");
                 setAddColumnTracksHours(true);
+                setAddColumnFinalDone(false);
                 setAddColumnError(null);
               }}
               disabled={isAddingColumn}
@@ -4666,8 +4705,15 @@ export default function ProjectBoardPage() {
             onTrackManHoursChange={setEditColumnTracksHours}
             trackingLockedReason={editingColumn?.status_key === "todo"
               ? "Off. This is a system column."
-              : editingColumn?.status_key === "done"
+              : editColumnFinalDone
                 ? "Off. Completed tasks do not track time."
+                : undefined}
+            finalDone={editColumnFinalDone}
+            onFinalDoneChange={setEditColumnFinalDone}
+            finalDoneLockedReason={editingColumn?.status_key === "todo"
+              ? "Off. This is a system column."
+              : editingColumn?.stage_type === "done"
+                ? "On. This is the default Done column."
                 : undefined}
             disabled={isEditingColumn}
           />

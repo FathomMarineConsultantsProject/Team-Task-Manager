@@ -39,7 +39,12 @@ export async function PATCH(req: Request, { params }: RouteContext) {
       return jsonResponse({ error: "Column not found." }, 404);
     }
 
-    const body = (await req.json().catch(() => ({}))) as { title?: string; colorKey?: string; trackManHours?: boolean };
+    const body = (await req.json().catch(() => ({}))) as {
+      title?: string;
+      colorKey?: string;
+      trackManHours?: boolean;
+      finalDone?: boolean;
+    };
     const title = column.is_locked ? column.title : (body.title ?? "").trim();
     if (!title) {
       return jsonResponse({ error: "Column title is required." }, 400);
@@ -54,13 +59,38 @@ export async function PATCH(req: Request, { params }: RouteContext) {
       return jsonResponse({ error: "Track Man-Hours must be on or off." }, 400);
     }
 
-    const trackManHours = column.status_key === "todo" || column.status_key === "done"
+    // "Final Done column": a column counts as Done when its status_key is "done".
+    let statusKey: string = column.status_key;
+    if (typeof body.finalDone === "boolean") {
+      const isDone = column.status_key === "done";
+      if (body.finalDone && !isDone) {
+        if (column.status_key === "todo" || column.is_locked) {
+          return jsonResponse({ error: "The To Do column cannot be the Done column." }, 400);
+        }
+        statusKey = "done";
+      } else if (!body.finalDone && isDone) {
+        if (column.stage_type === "done") {
+          return jsonResponse({ error: "The default Done column always marks tasks as done." }, 400);
+        }
+        statusKey = ["in_progress", "draft_review", "in_review"].includes(column.stage_type)
+          ? column.stage_type
+          : "in_progress";
+      }
+    }
+
+    const trackManHours = statusKey === "todo" || statusKey === "done"
       ? false
       : body.trackManHours;
 
     const { data: updated, error: updateError } = await adminClient
       .from("project_board_columns")
-      .update({ title, color_key: body.colorKey, track_man_hours: trackManHours, updated_at: new Date().toISOString() })
+      .update({
+        title,
+        color_key: body.colorKey,
+        track_man_hours: trackManHours,
+        status_key: statusKey,
+        updated_at: new Date().toISOString(),
+      })
       .eq("id", columnId)
       .select("*")
       .single();
